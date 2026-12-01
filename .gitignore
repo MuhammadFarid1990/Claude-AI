@@ -22,3 +22,4 @@ bloom-release.keystore.b64
 # Firebase
 firebase-debug.log
 .firebase/
+.venv/

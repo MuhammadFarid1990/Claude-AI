@@ -1,0 +1,8 @@
+.env
+__pycache__/
+*.db
+*.db-wal
+*.db-shm
+charts/*.png
+evals/results/
+.venv/
