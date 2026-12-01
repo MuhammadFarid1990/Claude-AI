@@ -1,0 +1,22 @@
+[
+  {"id": "q1_hikes_unemployment",
+   "question": "How did unemployment respond to the last three rate-hike cycles?",
+   "expected_series": [["UNRATE"]],
+   "notes": "event_window on UNRATE at 2004-06-30, 2015-12-16, 2022-03-16"},
+  {"id": "q2_policy_restrictive",
+   "question": "Is policy restrictive right now?",
+   "expected_series": [["FEDFUNDS", "DFF", "DFEDTARU", "DFEDTARL"], ["PCEPILFE", "CPILFESL", "PCEPI", "CPIAUCSL"]],
+   "notes": "a policy rate and an inflation measure (real rate)"},
+  {"id": "q3_labor_vs_2008",
+   "question": "How does this labor market compare to the one before the 2008 recession?",
+   "expected_series": [["UNRATE", "PAYEMS", "JTSJOL", "LNS12300060", "CIVPART"]],
+   "notes": "at least one labor series; window before the Dec 2007 peak"},
+  {"id": "q4_core_inflation",
+   "question": "What has core inflation done over the past two years?",
+   "expected_series": [["CPILFESL", "PCEPILFE"]],
+   "notes": "core CPI or core PCE, 12-month percent change"},
+  {"id": "q5_payrolls_recessions",
+   "question": "How did payroll employment behave in the 2001 recession compared with the 2020 recession?",
+   "expected_series": [["PAYEMS"]],
+   "notes": "event_window on PAYEMS at 2001-03-01 and 2020-02-01, indexed to 100"}
+]

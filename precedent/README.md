@@ -1,0 +1,253 @@
+# Precedent
+
+A local macro research agent. Ask a question like *"How did unemployment respond
+to the last three rate-hike cycles?"* and it finds the right FRED series, pulls
+them, analyzes them in code, and returns a chart with a short, cited explanation.
+
+## The problem
+
+Most macro questions are really asking how a comparable past episode played
+out. Answering them by hand means knowing the episode dates, picking the right
+series (and not a near substitute with the wrong frequency or too short a
+history), lining the episodes up on a common clock, and keeping every number
+traceable. Precedent automates that: it locates the past windows, puts them side
+by side with now, and checks its own work before answering.
+
+It costs nothing to run: a free FRED key, a local model through Ollama, and no
+hosted inference.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph UI["UI: app.py (Streamlit)"]
+        Q[Question box + presets] --> R[Chart, series, verification, steps]
+    end
+
+    subgraph AGENT["3. Agent layer: agent/"]
+        CA["smolagents CodeAgent<br/>qwen2.5-coder:7b via Ollama<br/>MAX_STEPS = 12"]
+        EX["SandboxedExecutor<br/>imports: pandas, numpy, matplotlib only"]
+        VER["Verification pass<br/>units · coverage · numbers · length<br/>one revision on failure"]
+        CA -- generated code --> EX
+        CA -- final answer --> VER
+    end
+
+    subgraph RAG["2. RAG layer: knowledge/"]
+        REC["recall(question)<br/>top 3 passages + file names"]
+        KB[("Markdown corpus<br/>Fed cycles · NBER recessions<br/>series glossary · interpretation")]
+        EMB["nomic-embed-text via Ollama<br/>vectors in SQLite"]
+        KB --> EMB --> REC
+    end
+
+    subgraph MCP["1. MCP layer: mcp_server/"]
+        SRV["MCP server (stdio)<br/>search_series · series_info<br/>get_observations · align_series<br/>event_window"]
+        CACHE[("SQLite<br/>FRED response cache<br/>data handles")]
+        SRV <--> CACHE
+    end
+
+    FRED[(FRED API)]
+    COL["Passive layer: passive/collect.py<br/>scheduled refresh, no inference"]
+
+    Q --> CA
+    EX -- "tool calls (MCP client)" --> SRV
+    EX -- "recall()" --> REC
+    VER -- "re-fetch via MCP (cache hits)" --> SRV
+    SRV -- "0.6 s spacing, 429 backoff" --> FRED
+    COL --> CACHE
+    VER --> R
+```
+
+**Passive vs active.** The passive layer (`passive/collect.py`) refreshes a
+watchlist of series into SQLite on a schedule, with no model calls. The active
+layer (the agent) runs only when you ask a question, reads mostly from that
+cache, and caches its own answers by question and model.
+
+**Context discipline.** Tools never return observation rows to the model. Each
+data tool stores its dataframe under a named handle and returns only a summary
+(handle, series id, units, frequency, row count, date range, first and last
+values). The agent's code calls `load(handle)` to get the dataframe. Printed
+output is capped and pandas shows at most 20 rows.
+
+**Traceable numbers.** The agent builds every number in its answer with
+`cite()` or `cite_change()`, which produce text like
+`3.6 [UNRATE, Percent, as of 2023-07-01]`. The verifier then recomputes each
+cited value from the series' observations, so an invented number fails.
+
+## Setup
+
+You need Python 3.11 or later, Git, and about 6 GB of disk for the models.
+
+### 1. Get a free FRED API key
+
+Create an account and request a key at
+https://fredaccount.stlouisfed.org/apikeys. It is free and issued immediately.
+
+### 2. Install Ollama and pull the models
+
+Install Ollama from https://ollama.com/download (Windows and macOS installers;
+on Linux `curl -fsSL https://ollama.com/install.sh | sh`). Then, in a terminal
+(PowerShell on Windows):
+
+```bash
+ollama pull qwen2.5-coder:7b
+ollama pull nomic-embed-text
+ollama list
+```
+
+### 3. Get the code and install dependencies
+
+```bash
+git clone -b claude/beautiful-planck-m88ybt https://github.com/MuhammadFarid1990/Claude-AI.git
+cd Claude-AI/precedent
+```
+
+Windows (PowerShell):
+
+```powershell
+py -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+copy .env.example .env
+notepad .env
+```
+
+macOS / Linux:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
+```
+
+Put your key after `FRED_API_KEY=` in `.env`. The other three values default
+to the local Ollama setup:
+
+```
+FRED_API_KEY=your_key_here
+OLLAMA_MODEL=qwen2.5-coder:7b
+OLLAMA_BASE_URL=http://localhost:11434
+OLLAMA_EMBED_MODEL=nomic-embed-text
+```
+
+`.env` is in `.gitignore`. Never commit it.
+
+If PowerShell refuses to run `Activate.ps1`, run
+`Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once and try again.
+
+## Run locally
+
+Test each layer in order:
+
+```bash
+python -m mcp_server.test_direct                # 1. MCP layer against real FRED
+python -m knowledge.rag --build "last three hiking cycles"   # 2. build the index, try recall
+python -m agent.cli --steps "How did unemployment respond to the last three rate-hike cycles?"   # 3. agent
+streamlit run app.py                            # 4. UI at http://localhost:8501
+```
+
+Optional, the passive layer (run once, or leave it looping):
+
+```bash
+python -m passive.collect
+python -m passive.collect --loop --every-hours 6
+```
+
+A 7B model on CPU can take several minutes per question. A GPU or Apple Silicon
+is much faster. Repeat questions come from the answer cache instantly.
+
+## Run in Docker
+
+Ollama stays on the host; the container reaches it at
+`http://host.docker.internal:11434`.
+
+```bash
+docker compose up --build
+```
+
+Open http://localhost:8501. To also run the passive collector:
+
+```bash
+docker compose --profile collector up --build
+```
+
+On Linux, Ollama listens only on localhost by default. Start it with
+`OLLAMA_HOST=0.0.0.0 ollama serve` so the container can reach it. Docker
+Desktop on Windows and macOS needs nothing extra.
+
+`./data` (SQLite: FRED cache, handles, knowledge index, answer cache) and
+`./charts` are mounted as volumes, so the cache survives restarts.
+
+## Evaluation
+
+Five fixed questions with the series the agent should find are in
+`evals/questions.json`. Run them with any Ollama model:
+
+```bash
+python -m evals.run_evals --model qwen2.5-coder:7b
+python -m evals.run_evals --model qwen2.5-coder:14b
+```
+
+Each run writes `evals/results/<timestamp>_<model>.md` and `.csv` with, per
+question: series chosen, whether they include the expected ones, whether
+verification passed, whether it needed the revision, steps taken, FRED calls
+served from cache versus the network, and time. The answer cache is bypassed so
+the model really runs; the FRED cache is kept.
+
+## Tests
+
+Offline tests use a synthetic stand-in for the FRED API and a scripted stand-in
+for the model, so they need neither a key nor Ollama:
+
+```bash
+python -m unittest discover -s tests -t .
+```
+
+They cover caching, rate limiting and 429 backoff, the stale-cache fallback,
+the missing-key exit, frequency-mismatch errors, event windows, the import
+allowlist, the recall-first rule, the retry loop, every verification check, one
+revision, the step cap, and the eval script. They do not show how well
+qwen2.5-coder:7b performs; only a live run and the evals do.
+
+## Project layout
+
+```
+precedent/
+  config.py            settings from .env
+  mcp_server/          1. MCP layer: FRED client, cache, handles, tools, server
+  knowledge/           2. RAG layer: corpus/*.md and rag.py (recall)
+  agent/               3. Agent layer: runner, tools, SandboxedExecutor, verifier, prompts
+  passive/             scheduled collector (no inference)
+  app.py               Streamlit UI
+  evals/               questions.json and run_evals.py
+  tests/               offline tests
+```
+
+## Known limitations
+
+- **Small model.** qwen2.5-coder:7b sometimes writes code that misreads a
+  summary dict, forgets the final answer format, or loops. The step cap (12) and
+  the single revision limit the damage, but some questions will end with a
+  failed verification. The UI shows that plainly rather than hiding it. Compare
+  with a larger model using the evals.
+- **Speed.** On CPU only, a run can take several minutes.
+- **Verification is strict and narrow.** It checks units, coverage, and that
+  each cited number matches FRED. It does not judge whether the reasoning is
+  sound, and it rejects any uncited number (including well-known ones like the
+  Fed's 2% target).
+- **Corpus dates.** The knowledge files are written from established public
+  facts. Uncertain items are marked TODO: pre-1994 cycle dates (the Fed did not
+  announce targets then), Fed decisions after October 2025, NBER dating after
+  2020, and the FRED id for the FOMC longer-run rate projection.
+- **"Restrictive" needs a neutral rate.** There is no single agreed estimate of
+  r-star, so the answer to that question reports the real policy rate and states
+  the uncertainty rather than a verdict.
+- **Revised series.** Payrolls, GDP and PCE prices are revised. Answers cite the
+  observation date, but recent values can change after the fact.
+- **Event windows are monthly.** Daily and weekly series are averaged to months;
+  quarterly series are rejected for event windows rather than interpolated.
+- **One data source.** FRED only, by design.
+- **Executor sandbox.** The SandboxedExecutor is smolagents' restricted Python
+  interpreter with an import allowlist. That is a guard against mistakes, not a
+  security boundary against hostile code. Run Precedent on your own machine with
+  your own questions.
