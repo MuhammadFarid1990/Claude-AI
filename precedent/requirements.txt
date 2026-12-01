@@ -1,0 +1,10 @@
+# Fixed stack. mcp is pinned below 2.0 because smolagents' MCP bridge (mcpadapt)
+# does not yet support the mcp 2.x API.
+smolagents[mcp]==1.26.0
+mcp==1.30.0
+mcpadapt==0.1.20
+pandas==3.1.2
+numpy==2.5.5
+matplotlib==3.11.2
+streamlit==1.68.0
+python-dotenv==1.2.4
