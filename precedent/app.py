@@ -63,7 +63,7 @@ if "question" not in st.session_state:
     st.session_state.question = PRESETS[0]
 cols = st.columns(len(PRESETS))
 for col, p in zip(cols, PRESETS):
-    if col.button(p, use_container_width=True):
+    if col.button(p, width="stretch"):
         st.session_state.question = p
 
 question = st.text_area("Question", key="question", height=80)
@@ -91,13 +91,15 @@ else:
     meta = (f"{out.n_steps} steps · revised: {'yes' if out.revised else 'no'} · "
             f"FRED calls: {out.fred_calls.get('cache', 0)} from cache, {out.fred_calls.get('network', 0)} network"
             f"{', ' + str(out.fred_calls.get('stale-cache')) + ' stale' if out.fred_calls.get('stale-cache') else ''}"
-            f" · {out.elapsed_s}s" + (" · served from answer cache" if out.from_answer_cache else ""))
+            f" · {out.elapsed_s}s")
+    if out.from_answer_cache:
+        meta = "Served from answer cache (no model or FRED calls now). Original run: " + meta
     st.caption(meta)
 
     left, right = st.columns([3, 2])
     with left:
         if out.chart and Path(out.chart).exists():
-            st.image(out.chart, use_container_width=True)
+            st.image(out.chart, width="stretch")
         else:
             st.info("No chart was produced.")
     with right:
@@ -112,7 +114,7 @@ else:
     if out.series:
         st.dataframe(pd.DataFrame(out.series).rename(columns={"id": "Series id", "title": "Title", "units": "Units",
                                                               "frequency": "Frequency"}),
-                     hide_index=True, use_container_width=True)
+                     hide_index=True, width="stretch")
     if out.recall_sources:
         st.caption("Knowledge notes consulted: " + ", ".join(out.recall_sources))
     st.subheader("Agent steps")

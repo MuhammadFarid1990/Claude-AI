@@ -1,0 +1,28 @@
+# Ollama runs on the host. Before `docker compose up`:
+#   ollama pull qwen2.5-coder:7b && ollama pull nomic-embed-text
+# On Linux, also make Ollama listen beyond localhost: OLLAMA_HOST=0.0.0.0 ollama serve
+services:
+  app:
+    build: .
+    image: precedent:latest
+    ports:
+      - "8501:8501"
+    env_file: .env
+    environment:
+      OLLAMA_BASE_URL: http://host.docker.internal:11434
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # needed on Linux; Docker Desktop has it built in
+    volumes:
+      - ./data:/app/data       # SQLite: FRED cache, handles, knowledge index, answer cache
+      - ./charts:/app/charts
+
+  # Passive layer: refreshes the FRED cache every 6 hours. No model calls.
+  collector:
+    image: precedent:latest
+    depends_on: [app]
+    env_file: .env
+    command: ["python", "-m", "passive.collect", "--loop", "--every-hours", "6"]
+    volumes:
+      - ./data:/app/data
+    restart: unless-stopped
+    profiles: ["collector"]

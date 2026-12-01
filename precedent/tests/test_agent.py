@@ -9,8 +9,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-os.environ["PRECEDENT_DATA_DIR"] = tempfile.mkdtemp()
-os.environ["PRECEDENT_CHART_DIR"] = tempfile.mkdtemp()
+os.environ.setdefault("PRECEDENT_DATA_DIR", tempfile.mkdtemp())
+os.environ.setdefault("PRECEDENT_CHART_DIR", tempfile.mkdtemp())
 os.environ["FRED_API_KEY"] = "offline-test-not-a-key"
 
 from smolagents.models import ChatMessage, MessageRole, Model  # noqa: E402
