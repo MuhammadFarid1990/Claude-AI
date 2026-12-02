@@ -375,6 +375,13 @@ button[data-testid="stBaseButton-primaryFormSubmit"]:hover {
 .pc-world-title { font-size: 2rem; font-weight: 750; letter-spacing: -.02em; }
 .pc-na { display: grid; place-items: center; min-height: 220px; color: var(--muted); font-size: .95rem;
   border: 1px dashed var(--line-soft); border-radius: 14px; }
+.pc-kpi-grid.pc-kpi-col { grid-template-columns: 1fr; gap: .75rem; margin-top: .2rem; }
+.pc-kpi-col .pc-kcard { padding: .85rem 1rem .8rem; }
+.pc-kpi-col .pc-kcard .lab { min-height: 0; }
+.pc-kpi-col .pc-kcard .val { margin: .25rem 0 .3rem; }
+.pc-kpi-col .pc-kcard .ic { top: 1.9rem; }
+.st-key-presets [data-testid="stButton"] button { height: auto; min-height: 3.1rem; }
+.st-key-presets [data-testid="stButton"] button p { white-space: normal; text-align: left; line-height: 1.35; }
 </style>
 """
 
@@ -420,14 +427,14 @@ def badge(ok: bool, text: str):
     html(f'<span class="pc-badge {"ok" if ok else "warn"}">{text}</span>')
 
 
-def kpi_cards(kpis):
+def kpi_cards(kpis, vertical: bool = False):
     arrows = {"up": "▲", "down": "▼", "flat": "●"}
     cards = "".join(
         f'<div class="pc-kcard" title="{k.cite}"><div class="ic">{k.icon}</div><div class="lab">{k.label}</div>'
         f'<div class="val">{k.value}<small>{k.unit}</small></div>'
         f'<div class="dl {k.tone}">{arrows[k.arrow]} {k.delta}</div></div>'
         for k in kpis)
-    html(f'<div class="pc-kpi-grid">{cards}</div>')
+    html(f'<div class="pc-kpi-grid{" pc-kpi-col" if vertical else ""}">{cards}</div>')
 
 
 # Display names of the three layers (code keeps the technical names mcp / rag / agent).

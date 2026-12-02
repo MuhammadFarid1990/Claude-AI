@@ -132,3 +132,27 @@ def run_kpis(out):
         (f"{calls.get('cache', 0)}/{calls.get('cache', 0) + calls.get('network', 0)}", "FRED calls from cache"),
         ("cached" if out.from_answer_cache else f"{out.elapsed_s:.0f}s", "answer" if out.from_answer_cache else "run time"),
     ])
+
+
+def layer_status(model: str):
+    """The three layers with live status (shown on the Analyze page)."""
+    from agent.runner import MAX_STEPS
+    from ui import dashboard_data as dd
+    from ui import theme
+    N = theme.LAYER_NAMES
+    snap = dd.snapshot()
+    try:
+        from knowledge.rag import Knowledge
+        kb = Knowledge().stats()
+    except Exception:
+        kb = {}
+    models = ollama_models()
+    have = lambda m: models is not None and any(x == m or x.startswith(m + ":") for x in models)  # noqa: E731
+    theme.layer_strip([
+        ("rag", "📚", N["rag"], f"RAG layer · {kb.get('passages', 0)} note passages · {len(snap.series)} US series "
+                                f"stored locally (updated {dd.ago(snap.version)})", have(config.OLLAMA_EMBED_MODEL)),
+        ("mcp", "🔌", N["mcp"], "MCP data layer · 5 FRED tools · live pulls for Prism, Ask Prism and the World map",
+         bool(config.fred_api_key())),
+        ("agent", "✦", N["agent"], f"Agent layer · step cap {MAX_STEPS} · every answer verified"
+                                   + ("" if have(model) else " · model not reachable"), have(model)),
+    ])

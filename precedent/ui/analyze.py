@@ -25,6 +25,8 @@ theme.hero(
      "<b>$0</b> per question"],
 )
 
+common.layer_status(model)
+
 theme.section('Start with a <span class="pc-grad">question</span>', "Pick a preset or write your own.")
 if "question" not in st.session_state:
     st.session_state.question = PRESETS[0][1]

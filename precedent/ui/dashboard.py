@@ -11,7 +11,6 @@ import time
 import streamlit as st
 
 from agent.prism_quick import RANGES
-from agent.runner import MAX_STEPS
 from ui import common, dashboard_data as dd, theme
 from ui.prism import ask_prism
 
@@ -118,19 +117,7 @@ if _busy:
 else:
     theme.freshness_pill(f"Data updated {dd.ago(snap.version)} · refreshes automatically when older than a day")
 
-# ---------------- the three layers ----------------
-models = common.ollama_models()
-agent_on = models is not None and any(m == model or m.startswith(model + ":") for m in models)
 kb = rag["kb"]
-theme.layer_strip([
-    ("rag", "📚", N["rag"],
-     f"RAG layer · powers this page · {len(snap.series)} series stored locally (updated "
-     f"{dd.ago(snap.version)}) · {kb.get('passages', 0)} note passages", rag["error"] is None),
-    ("mcp", "🔌", N["mcp"], "MCP data layer · live FRED pulls for Ask Prism · 5 tools", True),
-    ("agent", "✦", N["agent"], f"Agent layer · step cap {MAX_STEPS} · every answer verified"
-                                + ("" if agent_on else " · model not reachable"), agent_on),
-])
-
 
 # ---------------- range + indicators + charts (re-run alone when the range changes) ----------------
 @st.fragment
@@ -148,27 +135,31 @@ def range_section():
             st.cache_data.clear()
             st.rerun()
 
-    theme.label_row("Indicators", ["rag"])
-    theme.kpi_cards(dd.range_kpis(snap, rng))
-    theme.html(f'<div class="pc-asof">Changes over the selected range · data stored locally, updated '
-               f'{dd.ago(snap.version)} · hover a card for its FRED citation</div>')
-
-    theme.label_row("Charts", ["rag"])
-    paths, notes = _charts(rng, snap.version, snap, rag["history"])
-    shade_src = ", ".join(rag["history"].get("sources", [])) or "the notes"
-    panels = [("labor", "Labor market", "Unemployment rate · recessions and hiking cycles shaded from " + shade_src),
-              ("inflation", "Core inflation", "Core CPI vs core PCE, 12-month % change"),
-              ("payrolls", "Payroll gains", "Monthly change in nonfarm payrolls · recessions shaded"),
-              ("curve", "Yield curve", "10y minus 2y Treasury · pink when inverted · recessions shaded")]
-    for row in (panels[:2], panels[2:]):
-        cols = st.columns(2, gap="medium")
-        for col, (key, title, sub) in zip(cols, row):
-            with col, st.container(border=True, key=f"panel_{key}"):
-                theme.panel_head(title, sub + (f" · {notes[key]}" if key in notes else ""))
-                if key in paths:
-                    st.image(paths[key], width="stretch")
-                else:
-                    st.caption("Not in the local data yet. Use ↻ Refresh.")
+    left, right = st.columns([1, 2.75], gap="medium")
+    with left:
+        theme.label_row("Numbers")
+        theme.kpi_cards(dd.range_kpis(snap, rng), vertical=True)
+        theme.html('<div class="pc-asof">Change over the selected range · hover a card for its FRED citation</div>')
+    with right:
+        theme.label_row("Charts", ["rag"])
+        paths, notes = _charts(rng, snap.version, snap, rag["history"])
+        panels = [("labor", "Labor market", "Unemployment rate · recessions and hiking cycles shaded"),
+                  ("inflation", "Core inflation", "Core CPI vs core PCE, 12-month % change"),
+                  ("payrolls", "Payroll gains", "Monthly change in nonfarm payrolls · recessions shaded"),
+                  ("curve", "Yield curve", "10y minus 2y Treasury · pink when inverted")]
+        for row in (panels[:2], panels[2:]):
+            cols = st.columns(2, gap="small")
+            for col, (key, title, sub) in zip(cols, row):
+                with col, st.container(border=True, key=f"panel_{key}"):
+                    theme.panel_head(title, sub + (f" · {notes[key]}" if key in notes else ""))
+                    if key in paths:
+                        st.image(paths[key], width="stretch")
+                    else:
+                        st.caption("Not in the local data yet. Use ↻ Refresh.")
+        shade_src = ", ".join(rag["history"].get("sources", []))
+        if shade_src:
+            theme.html(f'<div class="pc-asof">Shaded periods come from {shade_src} '
+                       f'({theme.LAYER_NAMES["rag"]}).</div>')
 
 
 range_section()

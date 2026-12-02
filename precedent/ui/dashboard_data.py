@@ -177,7 +177,7 @@ def range_charts(snap: Snapshot, rng: str, history: dict, out_dir=None) -> tuple
     def save(fig, name):
         p = out_dir / f"dash_{name}_{stamp}.png"
         fig.tight_layout()
-        fig.savefig(p, dpi=120, bbox_inches="tight")
+        fig.savefig(p, dpi=150, bbox_inches="tight")
         plt.close(fig)
         paths[name] = str(p)
 
@@ -190,7 +190,7 @@ def range_charts(snap: Snapshot, rng: str, history: dict, out_dir=None) -> tuple
         s, widened = _window(S["UNRATE"], rng)
         if widened:
             notes["labor"] = "monthly data: showing the last 6 releases"
-        fig, ax = plt.subplots(figsize=(7, 3.3))
+        fig, ax = plt.subplots(figsize=(5.2, 3.6))
         ax.plot(s.index, s.values, color=COLORS[0], label="UNRATE")
         ax.fill_between(s.index, s.values, s.min() * 0.95, color=COLORS[0], alpha=0.12, linewidth=0)
         ax.set_ylabel("Percent")
@@ -198,7 +198,7 @@ def range_charts(snap: Snapshot, rng: str, history: dict, out_dir=None) -> tuple
         legend(ax, _shade(ax, history, s.index[0], s.index[-1]))
         save(fig, "labor")
     if "CPILFESL" in S and "PCEPILFE" in S:
-        fig, ax = plt.subplots(figsize=(7, 3.3))
+        fig, ax = plt.subplots(figsize=(5.2, 3.6))
         lines = []
         for i, sid in enumerate(["CPILFESL", "PCEPILFE"]):
             y, widened = _window(yoy(S[sid]), rng)
@@ -213,7 +213,7 @@ def range_charts(snap: Snapshot, rng: str, history: dict, out_dir=None) -> tuple
         ch, widened = _window(S["PAYEMS"].diff().dropna(), rng)
         if widened:
             notes["payrolls"] = "monthly data: showing the last 6 releases"
-        fig, ax = plt.subplots(figsize=(7, 3.3))
+        fig, ax = plt.subplots(figsize=(5.2, 3.6))
         if len(ch) <= 72:
             ax.bar(ch.index, ch.values, width=22, color=COLORS[0], edgecolor="#120f1f", linewidth=2)
         else:
@@ -228,7 +228,7 @@ def range_charts(snap: Snapshot, rng: str, history: dict, out_dir=None) -> tuple
         s, _ = _window(daily, rng, min_points=5)
         if rng in ("5Y", "10Y", "20Y"):  # monthly averages keep long ranges readable
             s = s.resample("MS").mean().dropna()
-        fig, ax = plt.subplots(figsize=(7, 3.3))
+        fig, ax = plt.subplots(figsize=(5.2, 3.6))
         ax.plot(s.index, s.values, color=COLORS[1], label="T10Y2Y")
         ax.axhline(0, color=REFERENCE, linewidth=1, linestyle="--")
         ax.fill_between(s.index, s.values, 0, where=s.values < 0, color=COLORS[2], alpha=0.25, linewidth=0,

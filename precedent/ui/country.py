@@ -52,25 +52,28 @@ def range_section():
     theme.html('<div style="height:.9rem"></div>')
     rng = st.segmented_control("Range", list(RANGES), default="5Y", key=f"range_{iso3}",
                                label_visibility="collapsed") or "5Y"
-    theme.label_row("Indicators", ["mcp"])
-    theme.kpi_cards(views.kpis(data, rng))
-    theme.html('<div class="pc-asof">Latest value with its date · change over the selected range · hover a card for '
-               'its FRED citation</div>')
-    theme.label_row("Charts", ["mcp"])
-    paths = views.charts(data, rng)
-    panels = [("labor", "Labor market", "Unemployment rate"),
-              ("inflation", "Inflation", "Headline and core CPI, 12-month % change"),
-              ("rates", "Interest rates", "Short-term rate and 10-year government bond yield"),
-              ("growth", "Growth", "Real GDP growth")]
-    for row in (panels[:2], panels[2:]):
-        cols = st.columns(2, gap="medium")
-        for col, (key, title, sub) in zip(cols, row):
-            with col, st.container(border=True, key=f"cpanel_{key}"):
-                theme.panel_head(title, sub)
-                if key in paths:
-                    st.image(paths[key], width="stretch")
-                else:
-                    theme.html(f'<div class="pc-na">{views.NA}</div>')
+    left, right = st.columns([1, 2.75], gap="medium")
+    with left:
+        theme.label_row("Numbers")
+        theme.kpi_cards(views.kpis(data, rng), vertical=True)
+        theme.html('<div class="pc-asof">Latest value with its date · change over the selected range · hover a '
+                   'card for its FRED citation</div>')
+    with right:
+        theme.label_row("Charts", ["mcp"])
+        paths = views.charts(data, rng)
+        panels = [("labor", "Labor market", "Unemployment rate"),
+                  ("inflation", "Inflation", "Headline and core CPI, 12-month % change"),
+                  ("rates", "Interest rates", "Short-term rate and 10-year bond yield"),
+                  ("growth", "Growth", "Real GDP growth")]
+        for row in (panels[:2], panels[2:]):
+            cols = st.columns(2, gap="small")
+            for col, (key, title, sub) in zip(cols, row):
+                with col, st.container(border=True, key=f"cpanel_{key}"):
+                    theme.panel_head(title, sub)
+                    if key in paths:
+                        st.image(paths[key], width="stretch")
+                    else:
+                        theme.html(f'<div class="pc-na">{views.NA}</div>')
 
 
 range_section()

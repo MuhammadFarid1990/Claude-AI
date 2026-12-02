@@ -159,7 +159,8 @@ streamlit run app.py                            # 4. UI at http://localhost:8501
 The UI has three pages:
 
 - **Economic Lens** (the dashboard, start page) opens fast because it uses
-  only local data, never the network:
+  only local data, never the network. Under the range bar, the number cards sit
+  on the left and the four charts on the right:
   - Numbers come from the **local data snapshot**: the FRED responses that the
     passive collector (or an earlier ContextFabric call) stored in SQLite.
     **↻ Refresh** fetches the six dashboard series again; the

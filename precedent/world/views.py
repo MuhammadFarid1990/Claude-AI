@@ -62,7 +62,7 @@ def charts(d: CountryData, rng: str) -> dict[str, str]:
     def save(fig, name):
         p = config.CHART_DIR / f"world_{name}_{stamp}.png"
         fig.tight_layout()
-        fig.savefig(p, dpi=120, bbox_inches="tight")
+        fig.savefig(p, dpi=150, bbox_inches="tight")
         plt.close(fig)
         paths[name] = str(p)
 
@@ -70,7 +70,7 @@ def charts(d: CountryData, rng: str) -> dict[str, str]:
         present = [(lab, d.series[k]) for k, lab in members if k in d.series and not d.series[k].empty]
         if not present:
             return
-        fig, ax = plt.subplots(figsize=(7, 3.3))
+        fig, ax = plt.subplots(figsize=(5.2, 3.6))
         lines = []
         for i, (lab, s) in enumerate(present):
             w, _ = _window(s, rng)
@@ -89,7 +89,7 @@ def charts(d: CountryData, rng: str) -> dict[str, str]:
     line_panel("rates", [("short", "Short-term rate"), ("long", "10-year yield")], "Percent")
     if "growth" in d.series and not d.series["growth"].empty:
         g, _ = _window(d.series["growth"], rng)
-        fig, ax = plt.subplots(figsize=(7, 3.3))
+        fig, ax = plt.subplots(figsize=(5.2, 3.6))
         colors = [COLORS[0] if v >= 0 else COLORS[2] for v in g.values]
         width = 250 if len(g) < 40 else 60
         ax.bar(g.index, g.values, width=width, color=colors, edgecolor="#120f1f", linewidth=2)
