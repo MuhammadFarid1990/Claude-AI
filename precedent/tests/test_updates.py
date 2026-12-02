@@ -17,6 +17,7 @@ class UpdatesTest(unittest.TestCase):
     def test_new_release_reaches_every_number(self):
         extra = os.path.join(tempfile.mkdtemp(), "extra.json")
         os.environ["PRECEDENT_FAKE_FRED_EXTRA"] = extra
+        os.environ["PRECEDENT_FAKE_FRED"] = "1"  # the refresh path (collector) uses the offline FRED too
         env = {"PRECEDENT_FAKE_FRED": "1", "PRECEDENT_FAKE_FRED_EXTRA": extra}
         try:
             collect_once(FredClient(), dd.SERIES)
@@ -43,6 +44,7 @@ class UpdatesTest(unittest.TestCase):
             self.assertIsNone(runner.cached_answer("q", "m"))  # answer made on old data is not reused
         finally:
             os.environ.pop("PRECEDENT_FAKE_FRED_EXTRA", None)
+            os.environ.pop("PRECEDENT_FAKE_FRED", None)
 
 
 if __name__ == "__main__":
