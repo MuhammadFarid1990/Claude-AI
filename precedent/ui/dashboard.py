@@ -224,4 +224,4 @@ with c2:
                           dd.ago(q_["created"]), "good" if q_["passed"] else "bad") for q_ in qs])
 if shade_src:
     theme.html(f'<div class="pc-asof">Shaded periods come from {shade_src} ({N["rag"]}). Hover any number for its '
-               'FRED citation; rings show where the latest value sits in its 10-year range.</div>')
+               'FRED citation; the big number is the latest value; the ring, trend line and low–high follow the selected range.</div>')

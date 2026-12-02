@@ -127,6 +127,9 @@ button[data-testid="stBaseButton-primaryFormSubmit"]:hover { transform: translat
 .lx-kpi .val small { font-size: .85rem; color: var(--muted); font-weight: 700; margin-left: .1rem; }
 .lx-kpi .na { font-size: .9rem; color: var(--dim); font-weight: 700; }
 .lx-kpi .spark { width: 100%; height: 26px; display: block; }
+.lx-kpi .lohi { font-size: .7rem; color: var(--dim); margin-top: .25rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lx-kpi .lohi span { text-transform: uppercase; letter-spacing: .06em; font-weight: 800; margin-right: .2rem; }
+.lx-kpi .lohi b { color: var(--muted); font-weight: 700; }
 .lx-kpi .dl { font-size: .74rem; font-weight: 700; margin-top: .3rem; line-height: 1.35; }
 .lx-kpi .dl.good { color: var(--good); } .lx-kpi .dl.bad { color: var(--bad); } .lx-kpi .dl.neutral { color: var(--muted); }
 
@@ -183,13 +186,13 @@ def panel_title(title: str, subtitle: str = "", layers=()):
 RING_COLORS = ["#3b82f6", "#22c55e", "#f97316", "#a855f7", "#06b6d4"]
 
 
-def _ring(frac: float | None, color: str) -> str:
+def _ring(frac: float | None, color: str, span: str = "selected range") -> str:
     if frac is None:
         return ""
     frac = max(0.0, min(1.0, frac))
     r, c = 23, 2 * 3.14159 * 23
-    return (f'<svg class="ring" viewBox="0 0 58 58"><title>Latest value sits at {frac:.0%} of its 10-year range '
-            f'(0% = 10-year low, 100% = 10-year high)</title>'
+    return (f'<svg class="ring" viewBox="0 0 58 58"><title>Latest value sits at {frac:.0%} of the way from the low to '
+            f'the high of the {span} (0% = at the low, 100% = at the high)</title>'
             f'<circle cx="29" cy="29" r="{r}" fill="none" stroke="#1e293b" stroke-width="6"/>'
             f'<circle cx="29" cy="29" r="{r}" fill="none" stroke="{color}" stroke-width="6" stroke-linecap="round" '
             f'stroke-dasharray="{c * frac:.1f} {c:.1f}" transform="rotate(-90 29 29)"/>'
@@ -216,9 +219,12 @@ def kpi_strip(kpis):
             mid = f'<div class="mid"><div class="na">{_esc(k.delta)}</div></div>'
             dl = ""
         else:
-            mid = (f'<div class="mid">{_ring(getattr(k, "ring", None), color)}'
+            span = getattr(k, "span", "") or "selected range"
+            lohi = (f'<div class="lohi" title="Lowest and highest value over the {_esc(span)}"><span>{_esc(span)}</span> '
+                    f'<b>{_esc(k.lo)}</b> – <b>{_esc(k.hi)}</b></div>' if getattr(k, "lo", "") else "")
+            mid = (f'<div class="mid">{_ring(getattr(k, "ring", None), color, span)}'
                    f'<div class="val">{_esc(k.value)}<small>{_esc(k.unit)}</small></div></div>'
-                   f'{_spark(getattr(k, "spark", []) or [], color)}')
+                   f'{_spark(getattr(k, "spark", []) or [], color)}{lohi}')
             dl = f'<div class="dl {k.tone}">{arrows[k.arrow]} {_esc(k.delta)}</div>'
         cards.append(f'<div class="lx-kpi" title="{_esc(k.cite)}"><div class="lab">{k.icon} {_esc(k.label)}</div>{mid}{dl}</div>')
     html(f'<div class="lx-kpis">{"".join(cards)}</div>')

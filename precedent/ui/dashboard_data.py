@@ -39,19 +39,36 @@ class Kpi:
     arrow: str  # "up" | "down" | "flat"
     cite: str
     icon: str
-    ring: float | None = None      # where the latest value sits in its 10-year range, 0..1
-    spark: list = field(default_factory=list)  # recent values for a mini trend line
+    ring: float | None = None      # where the latest value sits within the selected range, 0..1
+    spark: list = field(default_factory=list)  # values over the selected range, for a mini trend line
+    lo: str = ""                   # lowest value in the selected range
+    hi: str = ""                   # highest value in the selected range
+    span: str = ""                 # label of the window the ring, trend and low/high describe
 
 
-def ring_and_spark(s: pd.Series, years: int = 10, points: int = 36) -> tuple[float | None, list]:
-    """Position of the latest value within its last-`years` range (0 = low, 1 = high) and a short trend."""
+def ring_and_spark(s: pd.Series, rng: str = "10Y", max_points: int = 60, min_points: int = 6) -> dict:
+    """For the selected range: where the latest value sits between the range's low and high (0..1),
+    the values for a mini trend line, and the low and high themselves. Monthly data on very short
+    ranges falls back to the last `min_points` releases, and says so in 'span'."""
     if s is None or s.empty:
-        return None, []
-    w = s[s.index >= s.index[-1] - pd.DateOffset(years=years)]
+        return {"ring": None, "spark": [], "lo": None, "hi": None, "span": ""}
+    w = s[s.index >= s.index[-1] - RANGES[rng]]
+    span = RANGE_LABEL[rng]
+    if len(w) < min_points:
+        w, span = s.iloc[-min_points:], f"last {min_points} releases"
     lo, hi = float(w.min()), float(w.max())
     ring = None if hi == lo else (float(s.iloc[-1]) - lo) / (hi - lo)
-    spark = [round(float(v), 4) for v in s.iloc[-points:].tolist()]
-    return ring, spark
+    step = max(1, len(w) // max_points)
+    spark = [round(float(v), 4) for v in w.iloc[::-1][::step].iloc[::-1].tolist()]
+    return {"ring": ring, "spark": spark, "lo": lo, "hi": hi, "span": span}
+
+
+def _fmt_level(v: float | None, unit: str) -> str:
+    if v is None:
+        return ""
+    if abs(v) >= 1000 or unit == "k":
+        return f"{v:+,.0f}" if unit == "k" else f"{v:,.0f}"
+    return f"{v:.2f}" if unit == "pp" or abs(v) < 10 and unit != "%" else f"{v:.1f}"
 
 
 # ---------------- local data snapshot ----------------
@@ -136,7 +153,9 @@ def range_kpis(snap: Snapshot, rng: str) -> list[Kpi]:
              "corepce": yoy(S["PCEPILFE"]) if "PCEPILFE" in S else None, "fedfunds": S.get("FEDFUNDS"),
              "spread": S["T10Y2Y"].resample("MS").mean().dropna() if "T10Y2Y" in S else None}
     for x in k:
-        x.ring, x.spark = ring_and_spark(basis.get(x.key))
+        r = ring_and_spark(basis.get(x.key), rng)
+        x.ring, x.spark, x.span = r["ring"], r["spark"], r["span"]
+        x.lo, x.hi = _fmt_level(r["lo"], x.unit), _fmt_level(r["hi"], x.unit)
     return k
 
 

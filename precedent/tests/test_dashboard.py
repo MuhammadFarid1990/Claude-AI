@@ -43,6 +43,17 @@ class DashboardTest(unittest.TestCase):
             self.assertTrue(all(Path(p).exists() for p in paths.values()))
         self.assertIn("labor", dd.range_charts(self.snap, "1W", bundle["history"])[1])
 
+    def test_cards_follow_the_range(self):
+        short = {k.key: k for k in dd.range_kpis(self.snap, "1Y")}
+        long_ = {k.key: k for k in dd.range_kpis(self.snap, "20Y")}
+        u1, u20 = short["unrate"], long_["unrate"]
+        self.assertEqual(u1.value, u20.value)            # the latest value does not depend on the range
+        self.assertNotEqual(u1.spark, u20.spark)         # the trend line does
+        self.assertNotEqual((u1.lo, u1.hi), (u20.lo, u20.hi))
+        self.assertEqual(u1.span, "1 year")
+        self.assertEqual(dd.range_kpis(self.snap, "1W")[0].span, "last 6 releases")  # monthly data, 1-week range
+        self.assertLessEqual(len(u20.spark), 61)
+
     def _kb(self):
         from knowledge.rag import Knowledge
         return Knowledge(embed=fake_embed)

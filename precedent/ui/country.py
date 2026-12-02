@@ -67,5 +67,6 @@ for row in (panels[:2], panels[2:]):
 with st.container(border=True, key="cpanel_sources"):
     v3.panel_title("Sources", "Each indicator's FRED series and how it was found", ["mcp"])
     st.dataframe(pd.DataFrame(views.sources(data)), hide_index=True, width="stretch")
-theme.html('<div class="pc-asof">Hover a number for its FRED citation · rings show where the latest value sits in its '
-           '10-year range · context notes (Knowledge-Grounded Generation) cover the United States so far.</div>')
+theme.html('<div class="pc-asof">Hover a number for its FRED citation · the big number is the latest value; the ring, '
+           'trend line and low–high follow the selected range · context notes (Knowledge-Grounded Generation) cover '
+           'the United States so far.</div>')

@@ -52,7 +52,7 @@ def kpis(d: CountryData, rng: str) -> list[Kpi]:
 
 
 def kpis_with_rings(d: CountryData, rng: str) -> list[Kpi]:
-    from ui.dashboard_data import ring_and_spark
+    from ui.dashboard_data import _fmt_level, ring_and_spark
     k = kpis(d, rng)
     for x in k:
         if x.key == "spread" and "long" in d.series and "short" in d.series:
@@ -60,7 +60,9 @@ def kpis_with_rings(d: CountryData, rng: str) -> list[Kpi]:
         else:
             s = d.series.get(x.key)
         if x.value != "—":
-            x.ring, x.spark = ring_and_spark(s)
+            r = ring_and_spark(s, rng)
+            x.ring, x.spark, x.span = r["ring"], r["spark"], r["span"]
+            x.lo, x.hi = _fmt_level(r["lo"], x.unit), _fmt_level(r["hi"], x.unit)
     return k
 
 
