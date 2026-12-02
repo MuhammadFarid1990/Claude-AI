@@ -26,7 +26,7 @@ In the app the three layers have product names:
 | RAG layer | **Knowledge-Grounded Generation** | `knowledge/` |
 | Agent layer | **Prism** | `agent/` |
 
-The dashboard page is called **Economic Optical**.
+The dashboard page is called **Economic Lens**.
 
 ```mermaid
 flowchart LR
@@ -158,11 +158,11 @@ streamlit run app.py                            # 4. UI at http://localhost:8501
 
 The UI has three pages:
 
-- **Economic Optical** (the dashboard, start page) opens fast because it uses
+- **Economic Lens** (the dashboard, start page) opens fast because it uses
   only local data, never the network:
   - Numbers come from the **local data snapshot**: the FRED responses that the
     passive collector (or an earlier ContextFabric call) stored in SQLite.
-    **↻ Refresh snapshot** fetches the six dashboard series again; the
+    **↻ Refresh** fetches the six dashboard series again; the
     collector can also do this on a schedule.
   - A range bar (**1D · 1W · 1M · 6M · 1Y · 5Y · 10Y · 20Y**) updates the
     indicator cards (change over the range, cited) and the four charts. Monthly
@@ -235,9 +235,9 @@ is much faster. Repeat questions come from the answer cache instantly.
 Most of these FRED series are published monthly (the yield-curve spread is
 daily), so "fresh" means the latest release, not a new number every day.
 
-- **Automatic:** when Economic Optical opens and the local snapshot is more
+- **Automatic:** when Economic Lens opens and the local snapshot is more
   than a day old, it shows the stored data at once and fetches the latest
-  values in the background, then updates itself. **↻ Refresh snapshot** does
+  values in the background, then updates itself. **↻ Refresh** does
   the same on demand.
 - **Scheduled, even when the app is closed (Windows):** run this once in
   PowerShell, adjusting the path if the project lives elsewhere. It refreshes

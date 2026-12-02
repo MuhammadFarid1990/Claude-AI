@@ -1,4 +1,4 @@
-"""Data for Economic Optical (the dashboard). Local only: nothing here calls FRED or MCP.
+"""Data for Economic Lens (the dashboard). Local only: nothing here calls FRED or MCP.
 
 - Numbers come from the local data snapshot: the FRED responses that the passive
   collector (and earlier ContextFabric calls) stored in SQLite. Reading it takes
@@ -128,7 +128,7 @@ def range_kpis(snap: Snapshot, rng: str) -> list[Kpi]:
         ch = s.diff().dropna()
         d, _, lab = change_over(s, rng)
         jobs = f"{d / 1000:+.1f}M" if abs(d) >= 1000 else f"{d:+,.0f}k"
-        k.append(Kpi("payems", "Payroll change (latest month)", f"{ch.iloc[-1]:+,.0f}", "k",
+        k.append(Kpi("payems", "Payroll change, last month", f"{ch.iloc[-1]:+,.0f}", "k",
                      f"{jobs} jobs {lab}", _tone(d, "good"), _arrow(d),
                      f"[PAYEMS, change in Thousands of Persons, {ch.index[-2].date()} to {ch.index[-1].date()}]", "💼"))
     if "PCEPILFE" in S:

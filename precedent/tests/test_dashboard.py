@@ -1,4 +1,4 @@
-"""Economic Optical: local snapshot, ranges, charts and the RAG bundle. No MCP, no network at render."""
+"""Economic Lens: local snapshot, ranges, charts and the RAG bundle. No MCP, no network at render."""
 import os
 import unittest
 from pathlib import Path

@@ -2,7 +2,7 @@
 
     streamlit run app.py
 
-Pages: Economic Optical, the dashboard (key indicators from FRED via MCP, no model), Analyze (one
+Pages: Economic Lens, the dashboard (key indicators from FRED via MCP, no model), Analyze (one
 question, chart and cited answer) and Chat (a conversation with follow-ups and
 instant /chart graphs). Analyze and Chat run the same agent and checks.
 """
@@ -14,7 +14,7 @@ st.set_page_config(page_title="Precedent", page_icon="✦", layout="wide")
 st.logo(str(Path(__file__).parent / "ui" / "assets" / "logo.svg"), size="large")
 
 nav = st.navigation([
-    st.Page("ui/dashboard.py", title="Economic Optical", icon="🏠", default=True),
+    st.Page("ui/dashboard.py", title="Economic Lens", icon="🏠", default=True),
     st.Page("ui/analyze.py", title="Analyze", icon="📈"),
     st.Page("ui/chat.py", title="Chat", icon="💬"),
 ])

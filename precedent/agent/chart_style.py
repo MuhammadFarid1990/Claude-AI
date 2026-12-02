@@ -25,7 +25,8 @@ REFERENCE = "#6b6585"  # t=0 / reference lines
 def _fonts() -> list[str]:
     from matplotlib import font_manager
     have = {f.name for f in font_manager.fontManager.ttflist}
-    return [f for f in ("Segoe UI", "Inter", "Helvetica Neue", "Arial") if f in have] + ["DejaVu Sans"]
+    return [f for f in ("Aptos", "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", "Inter", "Helvetica Neue",
+                        "Arial") if f in have] + ["DejaVu Sans"]
 
 
 def apply_style():
@@ -36,11 +37,11 @@ def apply_style():
         "figure.figsize": (9, 5),
         "figure.dpi": 110,
         "font.family": _fonts(),
-        "font.size": 10.5,
+        "font.size": 12,
         "text.color": TEXT,
         "axes.labelcolor": MUTED,
         "axes.titlecolor": TEXT,
-        "axes.titlesize": 13,
+        "axes.titlesize": 14.5,
         "axes.titleweight": "bold",
         "axes.titlelocation": "left",
         "axes.edgecolor": GRID,
@@ -53,15 +54,15 @@ def apply_style():
         "grid.linewidth": 0.7,
         "xtick.color": MUTED,
         "ytick.color": MUTED,
-        "xtick.labelsize": 9.5,
-        "ytick.labelsize": 9.5,
+        "xtick.labelsize": 11,
+        "ytick.labelsize": 11,
         "axes.prop_cycle": cycler(color=SERIES),
         "lines.linewidth": 2.0,
         "lines.solid_capstyle": "round",
         "legend.frameon": False,
         "legend.labelcolor": TEXT,
-        "legend.fontsize": 9.5,
-        "figure.titlesize": 14,
+        "legend.fontsize": 11,
+        "figure.titlesize": 15.5,
         "figure.titleweight": "bold",
     })
 
@@ -90,7 +91,7 @@ def label_line_ends(ax, max_lines: int = 4):
         ax.plot([e["x"]], [e["y"]], "o", color=ln.get_color(), markersize=5, markeredgecolor=SURFACE,
                 markeredgewidth=1.5, label="_end")
         ax.annotate(f" {ln.get_label()}", xy=(e["x"], e["label_y"]), xytext=(6, 0), textcoords="offset points",
-                    va="center", ha="left", fontsize=9, color=TEXT, annotation_clip=False)
+                    va="center", ha="left", fontsize=10.5, color=TEXT, annotation_clip=False)
 
 
 def shade_history(ax, history: dict, start, end, recessions=True, hikes=True):

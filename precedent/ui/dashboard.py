@@ -1,4 +1,4 @@
-"""Economic Optical: the dashboard.
+"""Economic Lens: the dashboard.
 
 Opens from local data only (fast): the data snapshot stored on this machine and
 Knowledge-Grounded Generation over the notes. No ContextFabric (MCP) calls and no
@@ -79,7 +79,7 @@ def _snap_version() -> int:
 # ---------------- header ----------------
 top_l, top_r = st.columns([4, 1.3], vertical_alignment="center")
 with top_l:
-    theme.html('<div class="pc-dash-title">Economic Optical</div>')
+    theme.html('<div class="pc-dash-title">Economic Lens</div>')
 with top_r:
     if st.button("✦ Ask Prism", type="primary", width="stretch", key="ask_ai"):
         ask_prism(st.session_state.get("range", dd.DEFAULT_RANGE))
@@ -139,7 +139,7 @@ def range_section():
         rng = st.segmented_control("Range", list(RANGES), default=dd.DEFAULT_RANGE, key="range",
                                    label_visibility="collapsed") or dd.DEFAULT_RANGE
     with c2:
-        if st.button("↻ Refresh snapshot", key="refresh", width="stretch",
+        if st.button("↻ Refresh", key="refresh", width="stretch",
                      help="Fetch the latest values for these six series from FRED (needs network)"):
             with st.spinner("Refreshing from FRED…"):
                 dd.refresh_snapshot()
@@ -166,7 +166,7 @@ def range_section():
                 if key in paths:
                     st.image(paths[key], width="stretch")
                 else:
-                    st.caption("Not in the local snapshot yet. Use ↻ Refresh snapshot.")
+                    st.caption("Not in the local data yet. Use ↻ Refresh.")
 
 
 range_section()
@@ -235,5 +235,5 @@ with right:
             ("🌐", "Fetched from FRED", f"{calls.get('network', 0)} calls",
              (calls.get("network", 0) / total) if total else 0),
         ])
-        theme.list_rows([("📦", f"{act['series']} series stored locally", "refreshed by the collector or ↻ Refresh",
+        theme.list_rows([("📦", f"{act['series']} series stored locally", "refreshed daily or with ↻ Refresh",
                           dd.ago(act["last"]), "neutral")])

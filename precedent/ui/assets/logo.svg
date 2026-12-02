@@ -8,5 +8,5 @@
   <circle cx="24" cy="24" r="17" fill="url(#g)"/>
   <circle cx="24" cy="24" r="17" fill="url(#h)"/>
   <path d="M15 29 L21 22 L26 26 L33 17" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-  <text x="50" y="32" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="22" font-weight="700" fill="#ece8fa">Precedent</text>
+  <text x="50" y="32" font-family="Aptos Display, Aptos, Segoe UI Variable Display, Segoe UI, Inter, Arial, sans-serif" font-size="22" font-weight="700" fill="#ece8fa">Precedent</text>
 </svg>
