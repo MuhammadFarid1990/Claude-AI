@@ -32,6 +32,7 @@ def sidebar_setup(cache_label: str | None = None, cache_key: str = "use_cache") 
         have = {m: models is not None and any(x == m or x.startswith(m + ":") for x in models)
                 for m in (config.OLLAMA_MODEL, config.OLLAMA_EMBED_MODEL)}
         all_ok = key_ok and all(have.values())
+        st.markdown('<div class="lx-side-h">SYSTEM &amp; SETTINGS</div>', unsafe_allow_html=True)
         with st.expander(f"⚙️ Setup {'· all set' if all_ok else '· needs attention'}", expanded=False):
             st.markdown(f"{'✅' if key_ok else '❌'} FRED API key")
             if not key_ok:
@@ -46,7 +47,26 @@ def sidebar_setup(cache_label: str | None = None, cache_key: str = "use_cache") 
             st.caption(f"Step cap: {MAX_STEPS} (+{MAX_REVISION_STEPS} for one revision after a failed check).")
             if cache_label:
                 use_cache = st.checkbox(cache_label, value=True, key=cache_key)
+        _status_card()
     return model, use_cache
+
+
+def _status_card():
+    """Bottom-of-sidebar card: how fresh the local data is and how much is served from cache."""
+    from ui import dashboard_data as dd
+    try:
+        act = dd.data_activity()
+        snap_age = dd.ago(act["last"])
+    except Exception:
+        return
+    calls = act["calls"]
+    total = sum(calls.values())
+    hit = (calls.get("cache", 0) + calls.get("stale-cache", 0)) / total if total else 0.0
+    st.markdown(
+        f'<div class="lx-side-card"><div class="t">DATA STATUS</div><div class="v">{act["series"]} series</div>'
+        f'<div class="s">stored locally · updated {snap_age}</div>'
+        f'<div class="bar"><span style="width:{hit * 100:.0f}%"></span></div>'
+        f'<div class="f">{hit:.0%} of FRED calls served from cache (24h)</div></div>', unsafe_allow_html=True)
 
 
 def step_label(s: dict) -> str:

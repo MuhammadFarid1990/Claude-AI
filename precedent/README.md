@@ -215,7 +215,7 @@ The UI has three pages:
 Any chat reply from the agent that uses data comes with its chart(s), and the
 verifier rejects one that does not.
 
-The look (dark theme, chart palette) lives in `ui/theme.py`,
+The look (navy and orange dashboard theme, chart palette) lives in `ui/theme.py`, `ui/theme_v3.py`,
 `agent/chart_style.py` and `.streamlit/config.toml`. The chart palette was
 checked for colour-blind separation and contrast on the dark background, and
 every line is also labelled directly at its end. Usage statistics are switched

@@ -23,7 +23,7 @@ C = catalog.countries()
 TOPO = json.loads((catalog.HERE / "assets" / "countries-110m.json").read_text())
 STATUS = ["Economic Lens (USA)", "Rich data (4–5 of 5)", "Some data (1–3 of 5)", "Not available on FRED",
           "Not checked yet"]
-COLORS = ["#ec4899", "#a855f7", "#22d3ee", "#3a3550", "#1d1a30"]
+COLORS = ["#f97316", "#3b82f6", "#06b6d4", "#334155", "#172036"]
 
 
 @st.cache_resource
@@ -68,13 +68,14 @@ def go(iso3: str):
 
 
 # ---------------- header ----------------
-h1, h2 = st.columns([1, 6], vertical_alignment="center")
-with h1:
-    theme.html(f'<div style="transform:scale(.9);transform-origin:left center">{theme.GLOBE_SVG}</div>')
-with h2:
-    theme.html('<div class="pc-world-title">Global economy</div>'
-               '<div class="pc-muted">Click a country on the map, or search for it. Data comes from FRED through '
-               f'{theme.LAYER_NAMES["mcp"]}; anything FRED does not carry says "Not available on FRED".</div>')
+with st.container(key="hdr"):
+    h1, h2 = st.columns([.6, 6], vertical_alignment="center")
+    with h1:
+        theme.html(f'<div style="width:64px">{theme.GLOBE_SVG}</div>')
+    with h2:
+        theme.html('<div class="lx-title">Global economy</div><div class="lx-sub">Click a country on the map, or search '
+                   f'for it · data from FRED through <b>{theme.LAYER_NAMES["mcp"]}</b> · anything FRED does not carry '
+                   'says "Not available on FRED"</div>')
 
 cov = catalog.coverage()
 names = sorted(C.values(), key=lambda c: c.name)
@@ -91,15 +92,15 @@ geo = alt.Data(values=TOPO, format=alt.DataFormat(feature="countries", type="top
 lookup = alt.LookupData(data=alt.Data(values=records), key="numeric", fields=["iso3", "name", "status"])
 sel = alt.selection_point(fields=["iso3"], name="pick", on="click")
 base = alt.Chart(alt.Data(values=TOPO, format=alt.DataFormat(feature="countries", type="topojson"))).mark_geoshape(
-    fill="#14112a", stroke="#2b2542", strokeWidth=0.4)
+    fill="#111a2e", stroke="#1e2a45", strokeWidth=0.4)
 countries_layer = (
     alt.Chart(geo)
-    .mark_geoshape(stroke="#c084fc", strokeWidth=0.5, cursor="pointer")
+    .mark_geoshape(stroke="#475569", strokeWidth=0.5, cursor="pointer")
     .transform_lookup(lookup="id", from_=lookup)
     .transform_filter("isValid(datum.iso3)")
     .encode(
         color=alt.Color("status:N", scale=alt.Scale(domain=STATUS, range=COLORS),
-                        legend=alt.Legend(title=None, orient="bottom", labelColor="#cfc8ea", symbolType="circle",
+                        legend=alt.Legend(title=None, orient="bottom", labelColor="#cbd5e1", symbolType="circle",
                                           labelFontSize=12, columns=5)),
         opacity=alt.condition(sel, alt.value(1.0), alt.value(0.88)),
         strokeWidth=alt.condition(sel, alt.value(1.6), alt.value(0.5)),

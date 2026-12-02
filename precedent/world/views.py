@@ -51,6 +51,19 @@ def kpis(d: CountryData, rng: str) -> list[Kpi]:
     return out
 
 
+def kpis_with_rings(d: CountryData, rng: str) -> list[Kpi]:
+    from ui.dashboard_data import ring_and_spark
+    k = kpis(d, rng)
+    for x in k:
+        if x.key == "spread" and "long" in d.series and "short" in d.series:
+            s = (d.series["long"].resample("MS").mean() - d.series["short"].resample("MS").mean()).dropna()
+        else:
+            s = d.series.get(x.key)
+        if x.value != "—":
+            x.ring, x.spark = ring_and_spark(s)
+    return k
+
+
 def charts(d: CountryData, rng: str) -> dict[str, str]:
     from agent.chart_style import REFERENCE, SERIES as COLORS, apply_style, label_line_ends
     apply_style()

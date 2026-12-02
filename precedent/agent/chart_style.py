@@ -14,12 +14,12 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 from cycler import cycler  # noqa: E402
 
-SURFACE = "#120f1f"
-TEXT = "#e9e6f5"
-MUTED = "#9b94b8"
-GRID = "#2b2542"
+SURFACE = "#0f1729"  # navy panel colour (palette re-validated on it)
+TEXT = "#e2e8f0"
+MUTED = "#94a3b8"
+GRID = "#1e2a45"
 SERIES = ["#8b5cf6", "#0ea5c6", "#ec4899", "#d97706"]  # violet, cyan, pink, amber, in this order
-REFERENCE = "#6b6585"  # t=0 / reference lines
+REFERENCE = "#64748b"  # t=0 / reference lines
 
 
 def _fonts() -> list[str]:

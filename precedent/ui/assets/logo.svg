@@ -1,12 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="220" height="48" viewBox="0 0 220 48">
+<svg xmlns="http://www.w3.org/2000/svg" width="250" height="52" viewBox="0 0 250 52">
   <defs>
     <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#3d6bff"/><stop offset=".5" stop-color="#d63dff"/><stop offset="1" stop-color="#ff5f9e"/>
+      <stop offset="0" stop-color="#ea580c"/><stop offset=".55" stop-color="#f97316"/><stop offset="1" stop-color="#fbbf24"/>
     </linearGradient>
-    <radialGradient id="h" cx=".35" cy=".3" r=".5"><stop offset="0" stop-color="#fff" stop-opacity=".85"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
   </defs>
-  <circle cx="24" cy="24" r="17" fill="url(#g)"/>
-  <circle cx="24" cy="24" r="17" fill="url(#h)"/>
-  <path d="M15 29 L21 22 L26 26 L33 17" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-  <text x="50" y="32" font-family="Aptos Display, Aptos, Segoe UI Variable Display, Segoe UI, Inter, Arial, sans-serif" font-size="22" font-weight="700" fill="#ece8fa">Precedent</text>
+  <rect x="4" y="6" width="40" height="40" rx="10" fill="url(#g)"/>
+  <path d="M13 33 L21 24 L27 29 L36 18" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="36" cy="18" r="2.6" fill="#fff"/>
+  <text x="56" y="27" font-family="Aptos Display, Aptos, Segoe UI Variable Display, Segoe UI, Inter, Arial, sans-serif"
+        font-size="20" font-weight="800" letter-spacing="1.5" fill="#f1f5f9">PRECEDENT</text>
+  <text x="57" y="43" font-family="Aptos, Segoe UI, Inter, Arial, sans-serif" font-size="10" font-weight="700"
+        letter-spacing="1.6" fill="#f97316">MACRO RESEARCH AGENT</text>
 </svg>

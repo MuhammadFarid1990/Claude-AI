@@ -387,7 +387,9 @@ button[data-testid="stBaseButton-primaryFormSubmit"]:hover {
 
 
 def inject():
+    from ui import theme_v3
     st.markdown(CSS, unsafe_allow_html=True)
+    theme_v3.inject()  # navy + orange design on top of the base styles
 
 
 def html(markup: str):

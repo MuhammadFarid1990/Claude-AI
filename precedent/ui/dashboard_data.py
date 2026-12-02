@@ -39,6 +39,19 @@ class Kpi:
     arrow: str  # "up" | "down" | "flat"
     cite: str
     icon: str
+    ring: float | None = None      # where the latest value sits in its 10-year range, 0..1
+    spark: list = field(default_factory=list)  # recent values for a mini trend line
+
+
+def ring_and_spark(s: pd.Series, years: int = 10, points: int = 36) -> tuple[float | None, list]:
+    """Position of the latest value within its last-`years` range (0 = low, 1 = high) and a short trend."""
+    if s is None or s.empty:
+        return None, []
+    w = s[s.index >= s.index[-1] - pd.DateOffset(years=years)]
+    lo, hi = float(w.min()), float(w.max())
+    ring = None if hi == lo else (float(s.iloc[-1]) - lo) / (hi - lo)
+    spark = [round(float(v), 4) for v in s.iloc[-points:].tolist()]
+    return ring, spark
 
 
 # ---------------- local data snapshot ----------------
@@ -117,6 +130,17 @@ def change_over(s: pd.Series, rng: str) -> tuple[float, pd.Timestamp, str]:
 
 
 def range_kpis(snap: Snapshot, rng: str) -> list[Kpi]:
+    k = _range_kpis(snap, rng)
+    S = snap.series
+    basis = {"unrate": S.get("UNRATE"), "payems": S["PAYEMS"].diff().dropna() if "PAYEMS" in S else None,
+             "corepce": yoy(S["PCEPILFE"]) if "PCEPILFE" in S else None, "fedfunds": S.get("FEDFUNDS"),
+             "spread": S["T10Y2Y"].resample("MS").mean().dropna() if "T10Y2Y" in S else None}
+    for x in k:
+        x.ring, x.spark = ring_and_spark(basis.get(x.key))
+    return k
+
+
+def _range_kpis(snap: Snapshot, rng: str) -> list[Kpi]:
     k, S = [], snap.series
     if "UNRATE" in S:
         s = S["UNRATE"]
@@ -190,7 +214,7 @@ def range_charts(snap: Snapshot, rng: str, history: dict, out_dir=None) -> tuple
         s, widened = _window(S["UNRATE"], rng)
         if widened:
             notes["labor"] = "monthly data: showing the last 6 releases"
-        fig, ax = plt.subplots(figsize=(5.2, 3.6))
+        fig, ax = plt.subplots(figsize=(5.4, 3.2))
         ax.plot(s.index, s.values, color=COLORS[0], label="UNRATE")
         ax.fill_between(s.index, s.values, s.min() * 0.95, color=COLORS[0], alpha=0.12, linewidth=0)
         ax.set_ylabel("Percent")
@@ -198,7 +222,7 @@ def range_charts(snap: Snapshot, rng: str, history: dict, out_dir=None) -> tuple
         legend(ax, _shade(ax, history, s.index[0], s.index[-1]))
         save(fig, "labor")
     if "CPILFESL" in S and "PCEPILFE" in S:
-        fig, ax = plt.subplots(figsize=(5.2, 3.6))
+        fig, ax = plt.subplots(figsize=(5.4, 3.2))
         lines = []
         for i, sid in enumerate(["CPILFESL", "PCEPILFE"]):
             y, widened = _window(yoy(S[sid]), rng)
@@ -213,7 +237,7 @@ def range_charts(snap: Snapshot, rng: str, history: dict, out_dir=None) -> tuple
         ch, widened = _window(S["PAYEMS"].diff().dropna(), rng)
         if widened:
             notes["payrolls"] = "monthly data: showing the last 6 releases"
-        fig, ax = plt.subplots(figsize=(5.2, 3.6))
+        fig, ax = plt.subplots(figsize=(5.4, 3.2))
         if len(ch) <= 72:
             ax.bar(ch.index, ch.values, width=22, color=COLORS[0], edgecolor="#120f1f", linewidth=2)
         else:
@@ -228,7 +252,7 @@ def range_charts(snap: Snapshot, rng: str, history: dict, out_dir=None) -> tuple
         s, _ = _window(daily, rng, min_points=5)
         if rng in ("5Y", "10Y", "20Y"):  # monthly averages keep long ranges readable
             s = s.resample("MS").mean().dropna()
-        fig, ax = plt.subplots(figsize=(5.2, 3.6))
+        fig, ax = plt.subplots(figsize=(5.4, 3.2))
         ax.plot(s.index, s.values, color=COLORS[1], label="T10Y2Y")
         ax.axhline(0, color=REFERENCE, linewidth=1, linestyle="--")
         ax.fill_between(s.index, s.values, 0, where=s.values < 0, color=COLORS[2], alpha=0.25, linewidth=0,
@@ -253,19 +277,23 @@ def readings(snap: Snapshot) -> list[dict]:
         d, _, _ = change_over(s, "1Y")
         v, when = s.iloc[-1], s.index[-1].date()
         if d >= 0.3:
+            tone = "bad"
             fact, q = (f"{v:.1f}% and up {d:.1f} pp over the past year",
                        "Unemployment rising after Fed rate hikes: lags, and when a rise has signalled recession")
         elif d <= -0.3:
+            tone = "good"
             fact, q = (f"{v:.1f}% and down {abs(d):.1f} pp over the past year",
                        "Unemployment falling during the early part of a hiking cycle when the labor market is strong")
         else:
+            tone = "info"
             fact, q = (f"{v:.1f}%, roughly steady over the past year ({d:+.1f} pp)",
                        "Unemployment near its low: when has it bottomed near the end of a hiking cycle?")
-        out.append({"key": "unrate", "label": "Unemployment rate", "icon": "👥", "fact": fact, "query": q,
+        out.append({"key": "unrate", "label": "Unemployment rate", "icon": "👥", "fact": fact, "query": q, "tone": tone,
                     "cite": f"[UNRATE, Percent, as of {when}]"})
     if "PAYEMS" in S:
         ch = S["PAYEMS"].diff().dropna()
         avg3 = ch.iloc[-3:].mean()
+        tone = "bad" if avg3 < 0 else "warn" if avg3 < 100 else "good"
         if avg3 < 0:
             fact, q = (f"payrolls fell by {abs(avg3):,.0f}k a month on average over the last three months",
                        "Consecutive months of falling payrolls and recessions")
@@ -275,11 +303,12 @@ def readings(snap: Snapshot) -> list[dict]:
         else:
             fact, q = (f"payroll gains averaged {avg3:,.0f}k a month over the last three months",
                        "How to read strong monthly payroll growth: noise, revisions and three-month averages")
-        out.append({"key": "payems", "label": "Payroll change", "icon": "💼", "fact": fact, "query": q,
+        out.append({"key": "payems", "label": "Payroll change", "icon": "💼", "fact": fact, "query": q, "tone": tone,
                     "cite": f"[PAYEMS, change in Thousands of Persons, {ch.index[-4].date()} to {ch.index[-1].date()}]"})
     if "PCEPILFE" in S:
         y = yoy(S["PCEPILFE"])
         v = y.iloc[-1]
+        tone = "bad" if v > INFLATION_TARGET + 0.5 else "warn" if v < INFLATION_TARGET - 0.5 else "good"
         if v > INFLATION_TARGET + 0.5:
             fact, q = (f"{v:.1f}% over 12 months, above the Fed's 2% goal",
                        "Core PCE inflation above the Fed's 2% target and how it is measured")
@@ -289,7 +318,7 @@ def readings(snap: Snapshot) -> list[dict]:
         else:
             fact, q = (f"{v:.1f}% over 12 months, close to the Fed's 2% goal",
                        "Core PCE inflation near the Fed's 2% target: momentum from 3-month and 6-month rates")
-        out.append({"key": "corepce", "label": "Core PCE inflation", "icon": "🔥", "fact": fact, "query": q,
+        out.append({"key": "corepce", "label": "Core PCE inflation", "icon": "🔥", "fact": fact, "query": q, "tone": tone,
                     "cite": f"[PCEPILFE, percent change, {(y.index[-1] - pd.DateOffset(years=1)).date()} to "
                             f"{y.index[-1].date()}]"})
     if "FEDFUNDS" in S and "PCEPILFE" in S:
@@ -301,13 +330,14 @@ def readings(snap: Snapshot) -> list[dict]:
             q = "Negative real policy rate: policy below neutral estimates"
         else:
             q = "Real policy rate near common neutral-rate estimates, and why r-star is uncertain"
-        out.append({"key": "fedfunds", "label": "Fed funds rate", "icon": "🏛️",
+        out.append({"key": "fedfunds", "label": "Fed funds rate", "icon": "🏛️", "tone": "warn" if real > 1.0 or real < 0 else "info",
                     "fact": f"{ff.iloc[-1]:.2f}%; minus core PCE inflation that is a real rate of about {real:.1f}%",
                     "query": q, "cite": f"[FEDFUNDS, Percent, as of {ff.index[-1].date()}]"})
     if "T10Y2Y" in S:
         s = S["T10Y2Y"]
         v, when = s.iloc[-1], s.index[-1].date()
         recent = s[s.index >= s.index[-1] - pd.DateOffset(years=2)]
+        tone = "bad" if v < 0 else "warn" if (recent < 0).any() else "info"
         if v < 0:
             fact, q = (f"{v:.2f} pp: inverted", "Yield curve inversion as a recession signal and its lead time")
         elif (recent < 0).any():
@@ -315,7 +345,7 @@ def readings(snap: Snapshot) -> list[dict]:
                        "False or early inversion signals, and the long 2022-2024 inversion")
         else:
             fact, q = (f"{v:.2f} pp: not inverted", "What the 10-year minus 2-year Treasury spread signals")
-        out.append({"key": "spread", "label": "10y–2y spread", "icon": "〰️", "fact": fact, "query": q,
+        out.append({"key": "spread", "label": "10y–2y spread", "icon": "〰️", "fact": fact, "query": q, "tone": tone,
                     "cite": f"[T10Y2Y, Percent, as of {when}]"})
     return out
 
