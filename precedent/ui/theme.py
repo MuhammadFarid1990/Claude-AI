@@ -132,7 +132,8 @@ h1, h2, h3 { letter-spacing: -0.02em; }
   box-shadow: 0 0 22px rgba(168,85,247,.45), 0 0 34px rgba(255,95,158,.25);
 }
 /* primary buttons: glossy gradient "AI" pill */
-[data-testid="stButton"] button[kind="primary"], button[data-testid="stBaseButton-primary"] {
+[data-testid="stButton"] button[kind="primary"], button[data-testid="stBaseButton-primary"],
+button[data-testid="stBaseButton-primaryFormSubmit"] {
   border-radius: 999px; min-height: 3rem; padding: .6rem 1.9rem; color: #fff; font-weight: 700;
   letter-spacing: .01em; text-shadow: 0 1px 2px rgba(30,0,60,.45);
   border: 1px solid rgba(255,255,255,.38);
@@ -144,7 +145,8 @@ h1, h2, h3 { letter-spacing: -0.02em; }
     inset 0 -8px 14px rgba(40,0,90,.35), inset 0 1px 1px rgba(255,255,255,.75);
   transition: transform .18s ease, box-shadow .18s ease, filter .18s ease;
 }
-[data-testid="stButton"] button[kind="primary"]:hover, button[data-testid="stBaseButton-primary"]:hover {
+[data-testid="stButton"] button[kind="primary"]:hover, button[data-testid="stBaseButton-primary"]:hover,
+button[data-testid="stBaseButton-primaryFormSubmit"]:hover {
   transform: translateY(-2px) scale(1.02); filter: saturate(1.15) brightness(1.06);
   box-shadow:
     0 0 30px rgba(214,61,255,.75), 0 8px 34px rgba(61,107,255,.55), 0 12px 40px rgba(255,95,158,.38),
@@ -215,7 +217,7 @@ h1, h2, h3 { letter-spacing: -0.02em; }
 /* ---------- dashboard ---------- */
 .pc-dash-title { font-size: 2rem; font-weight: 750; letter-spacing: -.02em; color: var(--text); }
 .pc-asof { color: var(--muted); font-size: .8rem; margin: .4rem 0 1.2rem; }
-.pc-kpi-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 1rem; margin-top: 1.2rem; }
+.pc-kpi-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1rem; margin-top: 1.2rem; }
 @media (max-width: 1100px) { .pc-kpi-grid { grid-template-columns: repeat(2, 1fr) } }
 .pc-kcard {
   position: relative; padding: 1.05rem 1.1rem 1rem; border-radius: 20px; background: var(--panel);
@@ -254,6 +256,66 @@ h1, h2, h3 { letter-spacing: -0.02em; }
 .pc-row .rt { color: var(--muted); font-size: .76rem; white-space: nowrap; }
 .pc-bar { height: 7px; border-radius: 999px; background: rgba(255,255,255,.07); width: 140px; overflow: hidden; }
 .pc-bar > span { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #3d6bff, #a855f7, #ff5f9e); }
+
+/* ---------- layers ---------- */
+.pc-layer { display: inline-flex; align-items: center; gap: .3rem; font-size: .66rem; font-weight: 750;
+  letter-spacing: .09em; text-transform: uppercase; padding: .2rem .6rem; border-radius: 999px; white-space: nowrap; }
+.pc-layer.mcp { color: #67e8f9; background: rgba(34,211,238,.10); border: 1px solid rgba(34,211,238,.35); }
+.pc-layer.rag { color: #d8b4fe; background: rgba(168,85,247,.12); border: 1px solid rgba(168,85,247,.40); }
+.pc-layer.agent { color: #fff; border: 1px solid rgba(255,255,255,.3);
+  background: linear-gradient(90deg, #3d6bff, #a855f7, #ff5f9e); box-shadow: 0 0 12px rgba(214,61,255,.4); }
+.pc-head-row { display: flex; justify-content: space-between; align-items: flex-start; gap: .6rem; }
+.pc-badges { display: flex; gap: .35rem; flex-wrap: wrap; justify-content: flex-end; }
+.pc-label-row { display: flex; align-items: center; gap: .7rem; margin: 1.6rem 0 .7rem; }
+.pc-label-row h3 { margin: 0; font-size: 1.15rem; color: var(--text); font-weight: 700; }
+.pc-label-row .ln { flex: 1; height: 1px; background: linear-gradient(90deg, var(--line), transparent); }
+
+.pc-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-top: 1.1rem; }
+@media (max-width: 1000px) { .pc-strip { grid-template-columns: 1fr } }
+.pc-lcard { position: relative; display: flex; gap: .9rem; align-items: center; padding: .95rem 1.1rem; border-radius: 22px;
+  border: 1px solid transparent; overflow: hidden;
+  background: linear-gradient(rgba(16,12,30,.92), rgba(16,12,30,.92)) padding-box, var(--rim) border-box; }
+.pc-lcard.mcp { --rim: linear-gradient(120deg, rgba(34,211,238,.65), rgba(34,211,238,.08)); }
+.pc-lcard.rag { --rim: linear-gradient(120deg, rgba(168,85,247,.75), rgba(168,85,247,.08)); }
+.pc-lcard.agent { --rim: linear-gradient(120deg, #3d6bff, #d63dff, #ff5f9e); }
+.pc-lcard .orb { width: 46px; height: 46px; flex: 0 0 46px; border-radius: 50%; display: grid; place-items: center; font-size: 1.25rem;
+  box-shadow: inset 0 2px 6px rgba(255,255,255,.35), inset 0 -6px 12px rgba(0,0,0,.35); }
+.pc-lcard.mcp .orb { background: radial-gradient(circle at 35% 30%, #a5f3fc, #0891b2 70%); box-shadow: 0 0 18px rgba(34,211,238,.45), inset 0 2px 6px rgba(255,255,255,.4); }
+.pc-lcard.rag .orb { background: radial-gradient(circle at 35% 30%, #e9d5ff, #7c3aed 70%); box-shadow: 0 0 18px rgba(168,85,247,.5), inset 0 2px 6px rgba(255,255,255,.4); }
+.pc-lcard.agent .orb { background: radial-gradient(circle at 35% 30%, #fbcfe8, #c026d3 55%, #3d6bff 100%); box-shadow: 0 0 20px rgba(214,61,255,.55), inset 0 2px 6px rgba(255,255,255,.4); }
+.pc-lcard .nm { font-weight: 700; color: var(--text); font-size: .98rem; display: flex; align-items: center; gap: .45rem; }
+.pc-lcard .ds { color: var(--muted); font-size: .8rem; margin-top: .15rem; line-height: 1.4; }
+.pc-status { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.pc-status.on { background: #4ade80; box-shadow: 0 0 8px #4ade80; } .pc-status.off { background: #fbbf24; box-shadow: 0 0 8px #fbbf24; }
+
+.pc-ctx-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1rem; }
+@media (max-width: 1100px) { .pc-ctx-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
+.pc-ctx { min-width: 0; display: flex; flex-direction: column; gap: .55rem; padding: 1rem 1.05rem; border-radius: 20px;
+  background: linear-gradient(180deg, rgba(124,58,237,.12), rgba(16,12,30,.85) 45%); border: 1px solid rgba(168,85,247,.22);
+  transition: transform .18s, box-shadow .18s, border-color .18s; }
+.pc-ctx:hover { transform: translateY(-3px); border-color: rgba(168,85,247,.55); box-shadow: 0 12px 36px rgba(124,58,237,.25); }
+.pc-ctx .hd { display: flex; align-items: center; gap: .5rem; font-weight: 700; color: var(--text); font-size: .88rem; }
+.pc-ctx .q { font-size: .72rem; color: #c4b5fd; font-style: italic; line-height: 1.35; }
+.pc-ctx .tx { font-size: .82rem; color: #d6d1ea; line-height: 1.5; flex: 1; }
+.pc-src { display: inline-flex; align-items: center; gap: .35rem; max-width: 100%; font-size: .7rem; color: #e9d5ff;
+  padding: .25rem .6rem; border-radius: 999px; background: rgba(168,85,247,.14); border: 1px solid rgba(168,85,247,.3);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pc-score { height: 4px; border-radius: 999px; background: rgba(255,255,255,.07); overflow: hidden; }
+.pc-score > span { display: block; height: 100%; background: linear-gradient(90deg, #7c3aed, #d946ef); border-radius: 999px; }
+
+.pc-file { display: grid; grid-template-columns: 1fr 120px 2.2rem; align-items: center; gap: .7rem; padding: .45rem 0; font-size: .84rem; }
+.pc-file .fn { color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pc-file .n { color: var(--muted); text-align: right; font-size: .78rem; }
+.pc-passage { padding: .85rem 1rem; border-radius: 18px; margin-top: .7rem; background: rgba(255,255,255,.03);
+  border: 1px solid var(--line-soft); }
+.pc-passage .top { display: flex; align-items: center; gap: .55rem; margin-bottom: .45rem; }
+.pc-passage .rk { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: .72rem; font-weight: 800;
+  color: #fff; background: linear-gradient(135deg, #3d6bff, #d63dff); flex: 0 0 24px; }
+.pc-passage .sc { margin-left: auto; font-size: .72rem; color: var(--muted); }
+.pc-passage .tx { font-size: .86rem; color: #d6d1ea; line-height: 1.55; }
+.st-key-asknotes [data-testid="stForm"] { border: none; padding: 0; }
+.st-key-asknotes input { border-radius: 999px !important; padding-left: 1.1rem !important; }
+.st-key-asknotes button { padding: .55rem .9rem !important; min-height: 2.7rem !important; }
 </style>
 """
 
@@ -309,8 +371,54 @@ def kpi_cards(kpis):
     html(f'<div class="pc-kpi-grid">{cards}</div>')
 
 
-def panel_head(title: str, subtitle: str = ""):
-    html(f'<div class="pc-panel-head"><h4>{title}</h4>' + (f"<p>{subtitle}</p>" if subtitle else "") + "</div>")
+LAYER_TEXT = {"mcp": "MCP", "rag": "RAG", "agent": "✦ Agent"}
+
+
+def layer_badges(layers) -> str:
+    return '<div class="pc-badges">' + "".join(f'<span class="pc-layer {l}">{LAYER_TEXT[l]}</span>'
+                                               for l in layers) + "</div>"
+
+
+def panel_head(title: str, subtitle: str = "", layers=()):
+    html(f'<div class="pc-panel-head"><div class="pc-head-row"><h4>{title}</h4>{layer_badges(layers)}</div>'
+         + (f"<p>{subtitle}</p>" if subtitle else "") + "</div>")
+
+
+def label_row(title: str, layers=()):
+    html(f'<div class="pc-label-row"><h3>{title}</h3>{layer_badges(layers)}<div class="ln"></div></div>')
+
+
+def layer_strip(items):
+    """items: (kind, icon, name, description, online)."""
+    html('<div class="pc-strip">' + "".join(
+        f'<div class="pc-lcard {k}"><div class="orb">{ic}</div><div><div class="nm">{nm}'
+        f'<span class="pc-status {"on" if on else "off"}" title="{"online" if on else "offline"}"></span></div>'
+        f'<div class="ds">{ds}</div></div></div>' for k, ic, nm, ds, on in items) + "</div>")
+
+
+def context_cards(items):
+    cards = "".join(
+        f'<div class="pc-ctx"><div class="hd">{c["icon"]} {_esc(c["label"])}</div>'
+        f'<div class="q">“{_esc(c["query"])}”</div><div class="tx">{_esc(c["snippet"])}</div>'
+        f'<span class="pc-src" title="{_esc(c["source"])} › {_esc(c["heading"])}">📚 {_esc(c["source"])} › '
+        f'{_esc(c["heading"])}</span>'
+        f'<div class="pc-score" title="similarity {c["score"]}"><span style="width:{max(0, min(1, c["score"])) * 100:.0f}%">'
+        f'</span></div></div>' for c in items)
+    html(f'<div class="pc-ctx-grid">{cards}</div>')
+
+
+def file_bars(files: dict):
+    top = max(files.values()) if files else 1
+    html("".join(f'<div class="pc-file"><div class="fn">📄 {_esc(f)}</div>'
+                 f'<div class="pc-bar" style="width:120px"><span style="width:{n / top * 100:.0f}%"></span></div>'
+                 f'<div class="n">{n}</div></div>' for f, n in files.items()))
+
+
+def passage_cards(hits):
+    html("".join(f'<div class="pc-passage"><div class="top"><div class="rk">{i}</div>'
+                 f'<span class="pc-src">📚 {_esc(h["source"])} › {_esc(h["heading"])}</span>'
+                 f'<span class="sc">similarity {h["score"]:.2f}</span></div>'
+                 f'<div class="tx">{_esc(h["snippet"])}</div></div>' for i, h in enumerate(hits, 1)))
 
 
 def _esc(t: str) -> str:

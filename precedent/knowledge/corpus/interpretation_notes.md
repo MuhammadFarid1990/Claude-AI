@@ -55,3 +55,31 @@
 - Payrolls, GDP and PCE prices are revised; the unemployment rate and CPI are
   revised little. Cite the observation date (as_of) and note that recent
   readings of revised series can change.
+
+## Yield curve inversions
+
+- The 10-year minus 2-year Treasury spread (T10Y2Y) is negative, or
+  "inverted", when short-term yields are above long-term yields. That usually
+  means markets expect the Fed to cut rates later.
+- Inversions have preceded each US recession since the late 1970s. The lead
+  time has varied widely, commonly from roughly six months to two years, so an
+  inversion does not date a recession.
+- There have been false or early signals: a brief inversion in 1998 was not
+  followed by a recession. The inversion that began in mid-2022 lasted about two
+  years, longer than earlier ones. <!-- TODO: check nber.org for any recession
+  dated after the 2022-2024 inversion before drawing a conclusion from it. -->
+- Read the spread as a historical warning sign, not a forecast. Shade NBER
+  recessions (USREC) on the chart to show the precedent.
+
+## Reading payroll growth
+
+- The monthly change in payrolls (first difference of PAYEMS) is noisy and is
+  revised in each of the next two months and again in an annual benchmark. One
+  month says little; use a three-month average.
+- The monthly gain needed to keep unemployment steady (the "breakeven") depends
+  on population and labor-force growth, including immigration, so estimates
+  differ and change over time. <!-- TODO: add a sourced breakeven range instead
+  of a single number. -->
+- Several consecutive months of falling payrolls have occurred mainly around
+  recessions; a single negative month can come from strikes, weather or
+  revisions.

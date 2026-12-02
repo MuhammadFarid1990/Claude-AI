@@ -148,12 +148,23 @@ streamlit run app.py                            # 4. UI at http://localhost:8501
 
 The UI has three pages:
 
-- **Dashboard** (the start page): the US economy at a glance. Five indicator
-  cards (unemployment, payroll change, core PCE inflation, the Fed funds rate,
-  the 10y–2y spread), each with its change and a FRED citation on hover; charts
-  for the labor market, core inflation, payroll gains and the yield curve; the
-  latest questions from the answer cache; and FRED cache activity. All of it
-  comes through the MCP tools with no model call, refreshed hourly.
+- **Dashboard** (the start page): the US economy at a glance, with all three
+  layers visible and tagged `MCP`, `RAG` or `Agent`. No reasoning-model call
+  happens on this page; it refreshes hourly.
+  - A live status strip for the MCP, RAG and agent layers.
+  - **MCP:** five indicator cards (unemployment, payroll change, core PCE
+    inflation, the Fed funds rate, the 10y–2y spread), each with its change and
+    a FRED citation on hover; charts for the labor market, core inflation,
+    payroll gains and the yield curve; and FRED cache activity.
+  - **RAG:** "What the notes say about today" asks the knowledge base one
+    question per indicator and shows the closest passage with its source note
+    and similarity. Recession and hiking-cycle shading on the charts comes from
+    dates retrieved from `nber_recessions.md` and `fed_hiking_cycles.md`. The
+    Knowledge base panel lists the notes and has an "Ask the notes" search that
+    returns the top three passages (retrieval only).
+  - **Agent:** "Ask Precedent" opens the chat, and Recent answers lists the
+    agent's verified answers.
+  - If Ollama is down, the RAG panels say so and the rest still works.
 
 - **Analyze**: one question (or one of four presets) in, a chart, the FRED
   series used, the verification result and a cited explanation out, with each

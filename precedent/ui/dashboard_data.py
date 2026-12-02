@@ -6,6 +6,7 @@ series id, units and observation date. Charts use the shared Precedent style.
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 import time
 from dataclasses import dataclass, field
@@ -38,6 +39,72 @@ class DashboardData:
     as_of: str = ""
     error: str | None = None
     notes: list[str] = field(default_factory=list)
+    history: dict = field(default_factory=dict)     # recessions + hiking cycles retrieved by RAG
+    context: list[dict] = field(default_factory=list)  # one retrieved passage per KPI
+    kb: dict = field(default_factory=dict)          # knowledge-base stats
+    rag_error: str | None = None
+
+
+# ---------------- RAG: history and context ----------------
+MONTHS = {m: i for i, m in enumerate(["january", "february", "march", "april", "may", "june", "july", "august",
+                                       "september", "october", "november", "december"], 1)}
+RECESSION_RE = re.compile(r"peak (\w+) (\d{4}), trough (\w+) (\d{4})", re.I)
+HIKE_RE = re.compile(r"(\d{4})-(\d{4}) cycle: start (\d{4}-\d{2}-\d{2}), end (\d{4}-\d{2}-\d{2})")
+
+CONTEXT_QUERIES = {
+    "unrate": "How does unemployment respond after the Fed raises rates? Lags between policy and the labor market.",
+    "payems": "How should monthly payroll growth be read? Noise, revisions and three-month averages.",
+    "corepce": "Core PCE inflation, core CPI and the Fed's 2% inflation target.",
+    "fedfunds": "Is monetary policy restrictive? Real policy rate compared with the neutral rate.",
+    "spread": "Yield curve inversion of the 10-year minus 2-year spread as a recession signal.",
+}
+
+
+def parse_history(passages: list[dict]) -> dict:
+    """Pull recession and hiking-cycle windows out of retrieved passages."""
+    rec, hikes, sources = [], [], set()
+    for p in passages:
+        found = False
+        for m in RECESSION_RE.finditer(p["text"]):
+            a, b = MONTHS.get(m.group(1).lower()), MONTHS.get(m.group(3).lower())
+            if a and b:
+                rec.append((f"{m.group(2)}-{a:02d}-01", f"{m.group(4)}-{b:02d}-01"))
+                found = True
+        is_hiking = "hiking cycles" in p["text"].lower().split("\n", 1)[0]  # only passages about hikes
+        for m in (HIKE_RE.finditer(p["text"]) if is_hiking else ()):
+            hikes.append((m.group(3), m.group(4), f"{m.group(1)}-{m.group(2)}"))
+            found = True
+        if found:
+            sources.add(p["source"])
+    return {"recessions": sorted(set(rec)), "hikes": sorted(set(hikes)), "sources": sorted(sources)}
+
+
+def snippet(text: str, limit: int = 260) -> str:
+    body = re.sub(r"<!--.*?-->", "", text, flags=re.S)
+    body = "\n".join(l for l in body.splitlines() if not l.lstrip().startswith("#"))
+    body = re.sub(r"\s+", " ", body.replace("- ", " ")).strip()
+    if len(body) <= limit:
+        return body
+    cut = body[:limit]
+    end = max(cut.rfind(". "), cut.rfind("; "))
+    return (cut[: end + 1] if end > 80 else cut.rsplit(" ", 1)[0] + "…").strip()
+
+
+def rag_layer(knowledge, kpis: list[Kpi]) -> tuple[dict, list[dict], dict]:
+    knowledge.build()
+    hits = knowledge.recall("NBER recession dates: business cycle peak and trough months", k=3)
+    hits += knowledge.recall("The last three Federal Reserve rate hiking cycles: start and end dates", k=5)
+    hits += knowledge.recall("Earlier Federal Reserve hiking cycles: start and end dates", k=5)
+    history = parse_history(hits)
+    context = []
+    for k in kpis:
+        q = CONTEXT_QUERIES.get(k.key)
+        if not q:
+            continue
+        top = knowledge.recall(q, k=1)[0]
+        context.append({"key": k.key, "label": k.label, "icon": k.icon, "query": q, "source": top["source"],
+                        "heading": top["heading"], "score": top["score"], "snippet": snippet(top["text"], 200)})
+    return history, context, knowledge.stats()
 
 
 def _call(tool, **kw) -> dict:
@@ -126,7 +193,25 @@ def build_kpis(series: dict[str, pd.Series], infos: dict[str, dict]) -> list[Kpi
     return k
 
 
-def build_charts(series: dict[str, pd.Series], out_dir) -> dict[str, str]:
+def _shade(ax, history: dict, start, end, recessions=True, hikes=True):
+    """Shade knowledge-base windows that overlap the chart's x-range; returns legend handles."""
+    from matplotlib.patches import Patch
+    handles = []
+    if recessions and any(pd.Timestamp(b) >= start and pd.Timestamp(a) <= end for a, b in history.get("recessions", [])):
+        for a, b in history["recessions"]:
+            if pd.Timestamp(b) >= start and pd.Timestamp(a) <= end:
+                ax.axvspan(pd.Timestamp(a), pd.Timestamp(b), color="#ffffff", alpha=0.07, linewidth=0, zorder=0)
+        handles.append(Patch(facecolor="#ffffff", alpha=0.18, label="NBER recession"))
+    if hikes and any(pd.Timestamp(b) >= start and pd.Timestamp(a) <= end for a, b, _ in history.get("hikes", [])):
+        for a, b, _ in history["hikes"]:
+            if pd.Timestamp(b) >= start and pd.Timestamp(a) <= end:
+                ax.axvspan(pd.Timestamp(a), pd.Timestamp(b), color="#a855f7", alpha=0.10, linewidth=0, zorder=0)
+        handles.append(Patch(facecolor="#a855f7", alpha=0.35, label="Fed hiking cycle"))
+    return handles
+
+
+def build_charts(series: dict[str, pd.Series], out_dir, history: dict | None = None) -> dict[str, str]:
+    history = history or {}
     from agent.chart_style import REFERENCE, SERIES as COLORS, apply_style, label_line_ends
 
     apply_style()
@@ -151,6 +236,9 @@ def build_charts(series: dict[str, pd.Series], out_dir) -> dict[str, str]:
         ax.fill_between(s.index, s.values, s.min() * 0.95, color=COLORS[0], alpha=0.12, linewidth=0)
         ax.set_ylabel("Percent")
         label_line_ends(ax)
+        h = _shade(ax, history, s.index[0], s.index[-1])
+        if h:
+            ax.legend(handles=h, loc="lower right", bbox_to_anchor=(1.0, 1.0), ncol=len(h))
         save(fig, "labor")
     if "CPILFESL" in series and "PCEPILFE" in series:
         fig, ax = plt.subplots(figsize=(7, 3.3))
@@ -179,11 +267,14 @@ def build_charts(series: dict[str, pd.Series], out_dir) -> dict[str, str]:
                         label="_inverted")
         ax.set_ylabel("Percent")
         label_line_ends(ax)
+        h = _shade(ax, history, s.index[0], s.index[-1], hikes=False)
+        if h:
+            ax.legend(handles=h, loc="lower right", bbox_to_anchor=(1.0, 1.0), ncol=len(h))
         save(fig, "curve")
     return paths
 
 
-def load(mcp_env: dict | None = None) -> DashboardData:
+def load(mcp_env: dict | None = None, knowledge=None) -> DashboardData:
     out = DashboardData()
     try:
         series, infos, out.notes = fetch(mcp_env)
@@ -194,7 +285,12 @@ def load(mcp_env: dict | None = None) -> DashboardData:
         out.error = "No data available. " + " ".join(out.notes)
         return out
     out.kpis = build_kpis(series, infos)
-    out.charts = build_charts(series, config.CHART_DIR)
+    try:
+        from knowledge.rag import Knowledge
+        out.history, out.context, out.kb = rag_layer(knowledge or Knowledge(), out.kpis)
+    except Exception as e:  # Ollama down: the dashboard still works, without the RAG layer
+        out.rag_error = str(e)
+    out.charts = build_charts(series, config.CHART_DIR, out.history)
     out.as_of = max(s.index[-1] for s in series.values()).strftime("%d %b %Y")
     return out
 

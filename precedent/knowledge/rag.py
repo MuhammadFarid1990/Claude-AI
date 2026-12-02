@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
 import sqlite3
 import sys
@@ -87,6 +88,9 @@ class Knowledge:
     def __init__(self, db_path=None, corpus_dir: Path | None = None, embed: Embedder | None = None):
         self.conn = _connect(db_path)
         self.corpus_dir = corpus_dir or config.CORPUS_DIR
+        if embed is None and os.getenv("PRECEDENT_FAKE_EMBED") == "1":  # offline test mode only
+            from tests.fake_embed import fake_embed
+            embed = fake_embed
         self.embed = embed or ollama_embed
         self._vecs = None
 
@@ -119,6 +123,15 @@ class Knowledge:
             self._meta = [{"source": r[0], "heading": r[1], "text": r[2]} for r in rows]
             self._vecs = np.stack([np.frombuffer(r[3], dtype=np.float32) for r in rows])
         return self._meta, self._vecs
+
+    def stats(self) -> dict:
+        """Per-file passage counts and index status, for the dashboard."""
+        files = {}
+        for f in sorted(self.corpus_dir.glob("*.md")):
+            files[f.name] = len(split_passages(f))
+        indexed = self.conn.execute("SELECT COUNT(*) FROM kb_passages").fetchone()[0]
+        return {"files": files, "passages": sum(files.values()), "indexed": indexed,
+                "current": self.is_current(), "model": config.OLLAMA_EMBED_MODEL}
 
     def recall(self, question: str, k: int = TOP_K) -> list[dict]:
         if not self.is_current():
