@@ -84,6 +84,21 @@ class VerifyTest(unittest.TestCase):
         final = {"answer": f"Indexed, it was {a}.", "chart": self.chart, "handles": [ew["handle"]]}
         self.assertTrue(self.v.verify(final, self.ctx).passed, self.v.verify(final, self.ctx).feedback())
 
+    def test_hallucination_attempts_are_caught(self):
+        self._chart("Percent")
+        real = self.cite(self.ew["handle"], 0, "2004-06-30")           # e.g. "7.1 [UNRATE, Percent, as of 2004-06-01]"
+        value = real.split(" [")[0]
+        attempts = {
+            "right value, wrong date": f"It was {value} [UNRATE, Percent, as of 2004-07-01].",
+            "series that does not exist": f"It was {value} [MADEUP1, Percent, as of 2004-06-01].",
+            "wrong percent change": "Prices rose 9.9 [UNRATE, percent change, 2004-06-01 to 2005-06-01].",
+            "uncited percentage": f"It was {real}. Inflation hit 4.5% that year.",
+            "uncited number with units": f"It was {real}. Payrolls grew by 250,000.",
+        }
+        for name, text in attempts.items():
+            r = self.v.verify(self._final(text), self.ctx)
+            self.assertIn("numbers", [c.name for c in r.failures()], name)
+
     def test_plain_string_fails(self):
         self.assertFalse(self.v.verify("just text", self.ctx).passed)
 

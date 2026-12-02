@@ -176,3 +176,18 @@ def layer_status(model: str):
         ("agent", "✦", N["agent"], f"Agent layer · step cap {MAX_STEPS} · every answer verified"
                                    + ("" if have(model) else " · model not reachable"), have(model)),
     ])
+
+
+def range_pills(key: str, options: list[str], default: str) -> str:
+    """Range pills that always keep one range selected (clicking the active pill again does not clear it)."""
+    last_key = f"{key}__last"
+    st.session_state.setdefault(last_key, default)
+
+    def keep():
+        if st.session_state.get(key) is None:
+            st.session_state[key] = st.session_state[last_key]
+        st.session_state[last_key] = st.session_state[key]
+
+    value = st.segmented_control("Range", options, default=st.session_state[last_key], key=key,
+                                 label_visibility="collapsed", on_change=keep)
+    return value or st.session_state[last_key]

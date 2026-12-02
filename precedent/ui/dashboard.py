@@ -110,8 +110,7 @@ with st.container(key="hdr"):
     with c_r:
         r1, r2 = st.columns([6, 1], vertical_alignment="center")
         with r1:
-            rng = st.segmented_control("Range", list(RANGES), default=dd.DEFAULT_RANGE, key="range",
-                                       label_visibility="collapsed") or dd.DEFAULT_RANGE
+            rng = common.range_pills("range", list(RANGES), dd.DEFAULT_RANGE)
         with r2:
             if st.button("↻", key="refresh", help="Fetch the latest values for these six series from FRED"):
                 with st.spinner("Refreshing from FRED…"):

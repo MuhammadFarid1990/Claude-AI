@@ -218,6 +218,9 @@ def run_question(question: str, model=None, use_cache: bool = True, knowledge=No
             result = agent.run(task)
         except Exception as e:
             error = f"{type(e).__name__}: {e}"
+            if "Could not reach Ollama" in error or "Ollama returned HTTP" in error:
+                error = error[error.index("Could not reach Ollama") if "Could not reach Ollama" in error
+                              else error.index("Ollama returned HTTP"):]
         out.steps += _steps_from_memory(agent, "agent", ctx, 0)
 
         if ctx.fred_key_missing:

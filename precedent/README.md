@@ -324,6 +324,22 @@ verification passed, whether it needed the revision, steps taken, FRED calls
 served from cache versus the network, and time. The answer cache is bypassed so
 the model really runs; the FRED cache is kept.
 
+## Fact-checking the knowledge notes
+
+The notes in `knowledge/corpus/` were written from established public facts,
+but anything written from memory can be wrong. FRED itself can check them:
+
+```bash
+python -m knowledge.verify_corpus
+```
+
+It compares every Fed hiking and cutting date (and stated counts of moves)
+with the federal funds target series (DFEDTAR, DFEDTARU; since 2008 the target
+takes effect the day after the decision), every recession peak and trough with
+FRED's NBER indicator (USREC), and each glossary entry's units, frequency and
+start year with FRED's metadata. It prints one line per claim and exits with an
+error if any claim is wrong. Approximate entries marked TODO are skipped.
+
 ## Tests
 
 Offline tests use a synthetic stand-in for the FRED API and a scripted stand-in
