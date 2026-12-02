@@ -230,6 +230,38 @@ python -m passive.collect --loop --every-hours 6
 A 7B model on CPU can take several minutes per question. A GPU or Apple Silicon
 is much faster. Repeat questions come from the answer cache instantly.
 
+## Global economy
+
+The glowing globe on Economic Lens (or **🌐 World** in the sidebar) opens a
+world map. Click a country, or search for it, to open its own dashboard with
+the same range bar, cards and charts. Clicking the United States opens
+Economic Lens.
+
+- **Indicators per country**, with the closest FRED equivalent of the US set:
+  unemployment rate (OECD harmonized), real GDP growth (World Bank, annual),
+  CPI inflation and core CPI (OECD), a short-term interest rate (3-month
+  interbank, standing in for the policy rate), the 10-year government bond
+  yield, and the spread between the two.
+- **How series are found:** the first time a country is opened, ContextFabric
+  tries the standard FRED ids for it (for example `LRHUTTTTJPM156S`,
+  `CPALTT01JPNM659N`, `IR3TIB01JPNM156N`), then a FRED search limited to
+  titles that name the country. The result, including "not available", is
+  stored in SQLite (`world_catalog`), so the first visit takes 10-20 seconds
+  and later visits open instantly. Each card shows the latest value with its
+  date; anything FRED does not carry says **Not available on FRED**, and series
+  that stopped updating say "no newer data on FRED". The Sources table lists
+  every series id and how it was found.
+- **The map** is coloured by how many of the five main indicators FRED has
+  for each country once it has been checked. **✦ Check every country** looks
+  up all of them in the background (rate-limited, about 30-40 minutes).
+- **Freshness:** international series on FRED often lag the US by one to
+  three months, and some OECD series have been discontinued; the cards show
+  the real dates rather than hiding this. The daily collector also refreshes
+  every country you have opened.
+- **Not yet covered:** the knowledge notes (Fed cycles, NBER recessions) are
+  US-only, so country pages show FRED data without context cards. The map
+  outlines are Natural Earth via `world-atlas`, bundled in `world/assets/`.
+
 ## Keeping the data fresh
 
 Most of these FRED series are published monthly (the yield-curve spread is

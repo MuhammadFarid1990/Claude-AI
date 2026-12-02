@@ -1,0 +1,250 @@
+numeric,iso2,iso3,name,variants,on_map
+533,AW,ABW,Aruba,Aruba,0
+004,AF,AFG,Afghanistan,Afghanistan,1
+024,AO,AGO,Angola,Angola,1
+660,AI,AIA,Anguilla,Anguilla,0
+248,AX,ALA,Åland Islands,Åland Islands,0
+008,AL,ALB,Albania,Albania,1
+020,AD,AND,Andorra,Andorra,0
+784,AE,ARE,United Arab Emirates,United Arab Emirates,1
+032,AR,ARG,Argentina,Argentina,1
+051,AM,ARM,Armenia,Armenia,1
+016,AS,ASM,American Samoa,American Samoa,0
+010,AQ,ATA,Antarctica,Antarctica,1
+260,TF,ATF,French Southern Territories,French Southern Territories,1
+028,AG,ATG,Antigua and Barbuda,Antigua and Barbuda,0
+036,AU,AUS,Australia,Australia,1
+040,AT,AUT,Austria,Austria,1
+031,AZ,AZE,Azerbaijan,Azerbaijan,1
+108,BI,BDI,Burundi,Burundi,1
+056,BE,BEL,Belgium,Belgium,1
+204,BJ,BEN,Benin,Benin,1
+535,BQ,BES,"Bonaire, Sint Eustatius and Saba","Bonaire, Sint Eustatius and Saba",0
+854,BF,BFA,Burkina Faso,Burkina Faso,1
+050,BD,BGD,Bangladesh,Bangladesh,1
+100,BG,BGR,Bulgaria,Bulgaria,1
+048,BH,BHR,Bahrain,Bahrain,0
+044,BS,BHS,Bahamas,Bahamas,1
+070,BA,BIH,Bosnia and Herzegovina,Bosnia and Herzegovina,1
+652,BL,BLM,Saint Barthélemy,Saint Barthélemy,0
+112,BY,BLR,Belarus,Belarus,1
+084,BZ,BLZ,Belize,Belize,1
+060,BM,BMU,Bermuda,Bermuda,0
+068,BO,BOL,Bolivia,"Bolivia|Bolivia, Plurinational State of",1
+076,BR,BRA,Brazil,Brazil,1
+052,BB,BRB,Barbados,Barbados,0
+096,BN,BRN,Brunei Darussalam,Brunei Darussalam,1
+064,BT,BTN,Bhutan,Bhutan,1
+074,BV,BVT,Bouvet Island,Bouvet Island,0
+072,BW,BWA,Botswana,Botswana,1
+140,CF,CAF,Central African Republic,Central African Republic,1
+124,CA,CAN,Canada,Canada,1
+166,CC,CCK,Cocos (Keeling) Islands,Cocos (Keeling) Islands,0
+756,CH,CHE,Switzerland,Switzerland,1
+152,CL,CHL,Chile,Chile,1
+156,CN,CHN,China,China,1
+384,CI,CIV,Cote d'Ivoire,Cote d'Ivoire|Côte d'Ivoire,1
+120,CM,CMR,Cameroon,Cameroon,1
+180,CD,COD,"Congo, Dem. Rep.","Congo, Dem. Rep.|Democratic Republic of the Congo|Congo, The Democratic Republic of the",1
+178,CG,COG,"Congo, Rep.","Congo, Rep.|Republic of the Congo|Congo",1
+184,CK,COK,Cook Islands,Cook Islands,0
+170,CO,COL,Colombia,Colombia,1
+174,KM,COM,Comoros,Comoros,0
+132,CV,CPV,Cabo Verde,Cabo Verde,0
+188,CR,CRI,Costa Rica,Costa Rica,1
+192,CU,CUB,Cuba,Cuba,1
+531,CW,CUW,Curaçao,Curaçao,0
+162,CX,CXR,Christmas Island,Christmas Island,0
+136,KY,CYM,Cayman Islands,Cayman Islands,0
+196,CY,CYP,Cyprus,Cyprus,1
+203,CZ,CZE,Czech Republic,Czech Republic|Czechia,1
+276,DE,DEU,Germany,Germany,1
+262,DJ,DJI,Djibouti,Djibouti,1
+212,DM,DMA,Dominica,Dominica,0
+208,DK,DNK,Denmark,Denmark,1
+214,DO,DOM,Dominican Republic,Dominican Republic,1
+012,DZ,DZA,Algeria,Algeria,1
+218,EC,ECU,Ecuador,Ecuador,1
+818,EG,EGY,Egypt,Egypt,1
+232,ER,ERI,Eritrea,Eritrea,1
+732,EH,ESH,Western Sahara,Western Sahara,1
+724,ES,ESP,Spain,Spain,1
+233,EE,EST,Estonia,Estonia,1
+231,ET,ETH,Ethiopia,Ethiopia,1
+246,FI,FIN,Finland,Finland,1
+242,FJ,FJI,Fiji,Fiji,1
+238,FK,FLK,Falkland Islands (Malvinas),Falkland Islands (Malvinas),1
+250,FR,FRA,France,France,1
+234,FO,FRO,Faroe Islands,Faroe Islands,0
+583,FM,FSM,"Micronesia, Federated States of","Micronesia, Federated States of",0
+266,GA,GAB,Gabon,Gabon,1
+826,GB,GBR,United Kingdom,United Kingdom,1
+268,GE,GEO,Georgia,Georgia,1
+831,GG,GGY,Guernsey,Guernsey,0
+288,GH,GHA,Ghana,Ghana,1
+292,GI,GIB,Gibraltar,Gibraltar,0
+324,GN,GIN,Guinea,Guinea,1
+312,GP,GLP,Guadeloupe,Guadeloupe,0
+270,GM,GMB,Gambia,Gambia,1
+624,GW,GNB,Guinea-Bissau,Guinea-Bissau,1
+226,GQ,GNQ,Equatorial Guinea,Equatorial Guinea,1
+300,GR,GRC,Greece,Greece,1
+308,GD,GRD,Grenada,Grenada,0
+304,GL,GRL,Greenland,Greenland,1
+320,GT,GTM,Guatemala,Guatemala,1
+254,GF,GUF,French Guiana,French Guiana,0
+316,GU,GUM,Guam,Guam,0
+328,GY,GUY,Guyana,Guyana,1
+344,HK,HKG,Hong Kong,Hong Kong,0
+334,HM,HMD,Heard Island and McDonald Islands,Heard Island and McDonald Islands,0
+340,HN,HND,Honduras,Honduras,1
+191,HR,HRV,Croatia,Croatia,1
+332,HT,HTI,Haiti,Haiti,1
+348,HU,HUN,Hungary,Hungary,1
+360,ID,IDN,Indonesia,Indonesia,1
+833,IM,IMN,Isle of Man,Isle of Man,0
+356,IN,IND,India,India,1
+086,IO,IOT,British Indian Ocean Territory,British Indian Ocean Territory,0
+372,IE,IRL,Ireland,Ireland,1
+364,IR,IRN,Iran,"Iran|Islamic Republic of Iran|Iran, Islamic Republic of",1
+368,IQ,IRQ,Iraq,Iraq,1
+352,IS,ISL,Iceland,Iceland,1
+376,IL,ISR,Israel,Israel,1
+380,IT,ITA,Italy,Italy,1
+388,JM,JAM,Jamaica,Jamaica,1
+832,JE,JEY,Jersey,Jersey,0
+400,JO,JOR,Jordan,Jordan,1
+392,JP,JPN,Japan,Japan,1
+398,KZ,KAZ,Kazakhstan,Kazakhstan,1
+404,KE,KEN,Kenya,Kenya,1
+417,KG,KGZ,Kyrgyz Republic,Kyrgyz Republic|Kyrgyzstan,1
+116,KH,KHM,Cambodia,Cambodia,1
+296,KI,KIR,Kiribati,Kiribati,0
+659,KN,KNA,Saint Kitts and Nevis,Saint Kitts and Nevis,0
+410,KR,KOR,Korea,"Korea|Republic of Korea|South Korea|Korea, Republic of",1
+414,KW,KWT,Kuwait,Kuwait,1
+418,LA,LAO,Lao PDR,Lao PDR|Laos|Lao People's Democratic Republic,1
+422,LB,LBN,Lebanon,Lebanon,1
+430,LR,LBR,Liberia,Liberia,1
+434,LY,LBY,Libya,Libya,1
+662,LC,LCA,Saint Lucia,Saint Lucia,0
+438,LI,LIE,Liechtenstein,Liechtenstein,0
+144,LK,LKA,Sri Lanka,Sri Lanka,1
+426,LS,LSO,Lesotho,Lesotho,1
+440,LT,LTU,Lithuania,Lithuania,1
+442,LU,LUX,Luxembourg,Luxembourg,1
+428,LV,LVA,Latvia,Latvia,1
+446,MO,MAC,Macao,Macao,0
+663,MF,MAF,Saint Martin (French part),Saint Martin (French part),0
+504,MA,MAR,Morocco,Morocco,1
+492,MC,MCO,Monaco,Monaco,0
+498,MD,MDA,Moldova,"Moldova|Moldova, Republic of",1
+450,MG,MDG,Madagascar,Madagascar,1
+462,MV,MDV,Maldives,Maldives,0
+484,MX,MEX,Mexico,Mexico,1
+584,MH,MHL,Marshall Islands,Marshall Islands,0
+807,MK,MKD,North Macedonia,North Macedonia,1
+466,ML,MLI,Mali,Mali,1
+470,MT,MLT,Malta,Malta,0
+104,MM,MMR,Myanmar,Myanmar,1
+499,ME,MNE,Montenegro,Montenegro,1
+496,MN,MNG,Mongolia,Mongolia,1
+580,MP,MNP,Northern Mariana Islands,Northern Mariana Islands,0
+508,MZ,MOZ,Mozambique,Mozambique,1
+478,MR,MRT,Mauritania,Mauritania,1
+500,MS,MSR,Montserrat,Montserrat,0
+474,MQ,MTQ,Martinique,Martinique,0
+480,MU,MUS,Mauritius,Mauritius,0
+454,MW,MWI,Malawi,Malawi,1
+458,MY,MYS,Malaysia,Malaysia,1
+175,YT,MYT,Mayotte,Mayotte,0
+516,NA,NAM,Namibia,Namibia,1
+540,NC,NCL,New Caledonia,New Caledonia,1
+562,NE,NER,Niger,Niger,1
+574,NF,NFK,Norfolk Island,Norfolk Island,0
+566,NG,NGA,Nigeria,Nigeria,1
+558,NI,NIC,Nicaragua,Nicaragua,1
+570,NU,NIU,Niue,Niue,0
+528,NL,NLD,Netherlands,Netherlands,1
+578,NO,NOR,Norway,Norway,1
+524,NP,NPL,Nepal,Nepal,1
+520,NR,NRU,Nauru,Nauru,0
+554,NZ,NZL,New Zealand,New Zealand,1
+512,OM,OMN,Oman,Oman,1
+586,PK,PAK,Pakistan,Pakistan,1
+591,PA,PAN,Panama,Panama,1
+612,PN,PCN,Pitcairn,Pitcairn,0
+604,PE,PER,Peru,Peru,1
+608,PH,PHL,Philippines,Philippines,1
+585,PW,PLW,Palau,Palau,0
+598,PG,PNG,Papua New Guinea,Papua New Guinea,1
+616,PL,POL,Poland,Poland,1
+630,PR,PRI,Puerto Rico,Puerto Rico,1
+408,KP,PRK,North Korea,"North Korea|Korea, Democratic People's Republic of",1
+620,PT,PRT,Portugal,Portugal,1
+600,PY,PRY,Paraguay,Paraguay,1
+275,PS,PSE,"Palestine, State of","Palestine, State of",1
+258,PF,PYF,French Polynesia,French Polynesia,0
+634,QA,QAT,Qatar,Qatar,1
+638,RE,REU,Réunion,Réunion,0
+642,RO,ROU,Romania,Romania,1
+643,RU,RUS,Russian Federation,Russian Federation|Russia,1
+646,RW,RWA,Rwanda,Rwanda,1
+682,SA,SAU,Saudi Arabia,Saudi Arabia,1
+729,SD,SDN,Sudan,Sudan,1
+686,SN,SEN,Senegal,Senegal,1
+702,SG,SGP,Singapore,Singapore,0
+239,GS,SGS,South Georgia and the South Sandwich Islands,South Georgia and the South Sandwich Islands,0
+654,SH,SHN,"Saint Helena, Ascension and Tristan da Cunha","Saint Helena, Ascension and Tristan da Cunha",0
+744,SJ,SJM,Svalbard and Jan Mayen,Svalbard and Jan Mayen,0
+090,SB,SLB,Solomon Islands,Solomon Islands,1
+694,SL,SLE,Sierra Leone,Sierra Leone,1
+222,SV,SLV,El Salvador,El Salvador,1
+674,SM,SMR,San Marino,San Marino,0
+706,SO,SOM,Somalia,Somalia,1
+666,PM,SPM,Saint Pierre and Miquelon,Saint Pierre and Miquelon,0
+688,RS,SRB,Serbia,Serbia,1
+728,SS,SSD,South Sudan,South Sudan,1
+678,ST,STP,Sao Tome and Principe,Sao Tome and Principe,0
+740,SR,SUR,Suriname,Suriname,1
+703,SK,SVK,Slovak Republic,Slovak Republic|Slovakia,1
+705,SI,SVN,Slovenia,Slovenia,1
+752,SE,SWE,Sweden,Sweden,1
+748,SZ,SWZ,Eswatini,Eswatini,1
+534,SX,SXM,Sint Maarten (Dutch part),Sint Maarten (Dutch part),0
+690,SC,SYC,Seychelles,Seychelles,0
+760,SY,SYR,Syrian Arab Republic,Syrian Arab Republic|Syria,1
+796,TC,TCA,Turks and Caicos Islands,Turks and Caicos Islands,0
+148,TD,TCD,Chad,Chad,1
+768,TG,TGO,Togo,Togo,1
+764,TH,THA,Thailand,Thailand,1
+762,TJ,TJK,Tajikistan,Tajikistan,1
+772,TK,TKL,Tokelau,Tokelau,0
+795,TM,TKM,Turkmenistan,Turkmenistan,1
+626,TL,TLS,Timor-Leste,Timor-Leste,1
+776,TO,TON,Tonga,Tonga,0
+780,TT,TTO,Trinidad and Tobago,Trinidad and Tobago,1
+788,TN,TUN,Tunisia,Tunisia,1
+792,TR,TUR,Turkey,Turkey|Türkiye|Turkiye,1
+798,TV,TUV,Tuvalu,Tuvalu,0
+158,TW,TWN,Taiwan,"Taiwan|Taiwan, Province of China",1
+834,TZ,TZA,Tanzania,"Tanzania|Tanzania, United Republic of",1
+800,UG,UGA,Uganda,Uganda,1
+804,UA,UKR,Ukraine,Ukraine,1
+581,UM,UMI,United States Minor Outlying Islands,United States Minor Outlying Islands,0
+858,UY,URY,Uruguay,Uruguay,1
+840,US,USA,United States,United States,1
+860,UZ,UZB,Uzbekistan,Uzbekistan,1
+336,VA,VAT,Holy See (Vatican City State),Holy See (Vatican City State),0
+670,VC,VCT,St. Vincent and the Grenadines,St. Vincent and the Grenadines|Saint Vincent and the Grenadines,0
+862,VE,VEN,Venezuela,"Venezuela|Venezuela, Bolivarian Republic of",1
+092,VG,VGB,"Virgin Islands, British","Virgin Islands, British",0
+850,VI,VIR,"Virgin Islands, U.S.","Virgin Islands, U.S.",0
+704,VN,VNM,Vietnam,Vietnam|Viet Nam,1
+548,VU,VUT,Vanuatu,Vanuatu,1
+876,WF,WLF,Wallis and Futuna,Wallis and Futuna,0
+882,WS,WSM,Samoa,Samoa,0
+887,YE,YEM,Yemen,Yemen,1
+710,ZA,ZAF,South Africa,South Africa,1
+894,ZM,ZMB,Zambia,Zambia,1
+716,ZW,ZWE,Zimbabwe,Zimbabwe,1

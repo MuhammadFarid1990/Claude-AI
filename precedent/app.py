@@ -15,6 +15,8 @@ st.logo(str(Path(__file__).parent / "ui" / "assets" / "logo.svg"), size="large")
 
 nav = st.navigation([
     st.Page("ui/dashboard.py", title="Economic Lens", icon="🏠", default=True),
+    st.Page("ui/world.py", title="World", icon="🌐", url_path="world"),
+    st.Page("ui/country.py", title="Country", icon="🏳️", url_path="country", visibility="hidden"),
     st.Page("ui/analyze.py", title="Analyze", icon="📈"),
     st.Page("ui/chat.py", title="Chat", icon="💬"),
 ])

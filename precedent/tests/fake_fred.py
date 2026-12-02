@@ -32,11 +32,25 @@ SERIES = {
                "2000-12-01", "2026-09-01", 7000.0, 150),
     "T10Y2Y": ("10-Year Treasury Constant Maturity Minus 2-Year Treasury Constant Maturity", "Percent", "%",
                "Daily", "D", "NSA", "1990-01-02", "2026-11-27", 0.6, 0.03),
+    # A second country (Japan), with OECD / World Bank style ids and titles
+    "LRHUTTTTJPM156S": ("Infra-Annual Labor Statistics: Monthly Unemployment Rate Total: 15 Years or over for Japan",
+                        "Percent", "%", "Monthly", "M", "SA", "1955-01-01", "2026-09-01", 3.0, 0.08),
+    "CPALTT01JPNM659N": ("Consumer Price Indices (CPIs, HICPs), COICOP 1999: Consumer Price Index: Total for Japan",
+                         "Growth rate same period previous year", "Growth rate", "Monthly", "M", "NSA",
+                         "1960-01-01", "2026-09-01", 1.5, 0.15),
+    "IR3TIB01JPNM156N": ("Interest Rates: 3-Month or 90-Day Rates and Yields: Interbank Rates: Total for Japan",
+                         "Percent", "%", "Monthly", "M", "NSA", "1979-01-01", "2026-09-01", 0.5, 0.03),
+    "IRLTLT01JPNM156N": ("Interest Rates: Long-Term Government Bond Yields: 10-Year: Main (Including Benchmark) for Japan",
+                         "Percent", "%", "Monthly", "M", "NSA", "1989-01-01", "2026-09-01", 1.0, 0.05),
+    "NYGDPMKTPKDZGJPN": ("Real GDP growth for Japan", "Percent", "%", "Annual", "A", "NSA", "1961-01-01",
+                         "2025-01-01", 1.0, 0.8),
+    "IR3TIB01DEUM156N": ("Interest Rates: 3-Month or 90-Day Rates and Yields: Interbank Rates: Total for Germany",
+                         "Percent", "%", "Monthly", "M", "NSA", "1960-01-01", "2018-06-01", 2.0, 0.05),
     "UNRATE_SHORT": ("Unemployment Rate (short synthetic history)", "Percent", "%", "Monthly", "M", "SA",
                      "2010-01-01", "2026-10-01", 5.0, 0.1),
 }
 
-FREQ_RULE = {"M": "MS", "Q": "QS", "D": "D"}
+FREQ_RULE = {"M": "MS", "Q": "QS", "D": "D", "A": "YS"}
 
 
 def series_values(sid: str) -> pd.Series:

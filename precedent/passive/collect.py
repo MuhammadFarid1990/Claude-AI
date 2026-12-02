@@ -27,6 +27,16 @@ WATCHLIST = [
 ]
 
 
+def watchlist() -> list[str]:
+    """US series plus every series found for countries opened on the World page."""
+    try:
+        from world.catalog import all_series_ids
+        extra = all_series_ids()
+    except Exception:
+        extra = []
+    return list(dict.fromkeys(WATCHLIST + extra))
+
+
 def collect_once(client: FredClient, series: list[str]) -> dict:
     done, failed = 0, {}
     for sid in series:
@@ -47,7 +57,7 @@ def main():
     client = FredClient()
     while True:
         t = time.time()
-        print(time.strftime("%Y-%m-%d %H:%M:%S"), collect_once(client, WATCHLIST), f"{time.time() - t:.0f}s", flush=True)
+        print(time.strftime("%Y-%m-%d %H:%M:%S"), collect_once(client, watchlist()), f"{time.time() - t:.0f}s", flush=True)
         if not a.loop:
             break
         time.sleep(a.every_hours * 3600)

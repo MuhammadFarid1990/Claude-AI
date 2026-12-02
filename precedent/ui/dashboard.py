@@ -77,9 +77,11 @@ def _snap_version() -> int:
 
 
 # ---------------- header ----------------
-top_l, top_r = st.columns([4, 1.3], vertical_alignment="center")
+top_l, top_g, top_r = st.columns([3.4, 1, 1.3], vertical_alignment="center")
 with top_l:
     theme.html('<div class="pc-dash-title">Economic Lens</div>')
+with top_g:
+    theme.globe_link("world", "World")
 with top_r:
     if st.button("✦ Ask Prism", type="primary", width="stretch", key="ask_ai"):
         ask_prism(st.session_state.get("range", dd.DEFAULT_RANGE))

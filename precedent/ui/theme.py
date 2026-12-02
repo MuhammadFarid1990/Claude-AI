@@ -359,6 +359,22 @@ button[data-testid="stBaseButton-primaryFormSubmit"]:hover {
 .pc-fresh { display: inline-flex; align-items: center; gap: .5rem; font-size: .86rem; color: var(--muted);
   padding: .35rem .8rem; border-radius: 999px; background: rgba(255,255,255,.04); border: 1px solid var(--line-soft); }
 .pc-fresh.busy { color: #fde68a; border-color: rgba(245,158,11,.35); }
+
+/* ---------- glowing globe link ---------- */
+.pc-globe-link { display: flex; flex-direction: column; align-items: center; gap: .1rem; text-decoration: none !important;
+  color: var(--text) !important; cursor: pointer; }
+.pc-globe-link svg { width: 104px; height: 104px; overflow: visible;
+  filter: drop-shadow(0 0 6px rgba(34,211,238,.85)) drop-shadow(0 0 18px rgba(34,211,238,.45)) drop-shadow(0 0 26px rgba(217,70,239,.35));
+  transition: transform .25s ease, filter .25s ease; animation: pc-globe-float 5s ease-in-out infinite; }
+.pc-globe-link:hover svg { transform: scale(1.08);
+  filter: drop-shadow(0 0 8px rgba(34,211,238,1)) drop-shadow(0 0 26px rgba(34,211,238,.6)) drop-shadow(0 0 36px rgba(217,70,239,.55)); }
+.pc-globe-link .lbl { font-size: .78rem; font-weight: 750; letter-spacing: .14em; text-transform: uppercase;
+  background: linear-gradient(90deg, #67e8f9, #e879f9); -webkit-background-clip: text; background-clip: text; color: transparent; }
+@keyframes pc-globe-float { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-3px) } }
+.pc-globe-link:hover svg { animation-play-state: paused; }
+.pc-world-title { font-size: 2rem; font-weight: 750; letter-spacing: -.02em; }
+.pc-na { display: grid; place-items: center; min-height: 220px; color: var(--muted); font-size: .95rem;
+  border: 1px dashed var(--line-soft); border-radius: 14px; }
 </style>
 """
 
@@ -490,3 +506,74 @@ def progress_rows(rows):
                  f'<div class="t2">{_esc(t2)}</div></div><div class="rt">{frac:.0%}</div>'
                  f'<div class="pc-bar"><span style="width:{max(0, min(1, frac)) * 100:.0f}%"></span></div></div>'
                  for ic, t1, t2, frac in rows))
+
+
+GLOBE_SVG = """
+<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <defs>
+    <radialGradient id="pcg-core" cx="42%" cy="38%" r="65%">
+      <stop offset="0" stop-color="#a5f3fc" stop-opacity=".55"/>
+      <stop offset=".55" stop-color="#0891b2" stop-opacity=".28"/>
+      <stop offset="1" stop-color="#1e1b4b" stop-opacity=".15"/>
+    </radialGradient>
+    <linearGradient id="pcg-orbit" x1="0" x2="1">
+      <stop offset="0" stop-color="#22d3ee"/><stop offset=".5" stop-color="#e879f9"/><stop offset="1" stop-color="#22d3ee"/>
+    </linearGradient>
+    <pattern id="pcg-dots" width="3.2" height="3.2" patternUnits="userSpaceOnUse">
+      <circle cx="1.6" cy="1.6" r=".75" fill="#67e8f9"/>
+    </pattern>
+    <clipPath id="pcg-clip"><circle cx="60" cy="54" r="33"/></clipPath>
+  </defs>
+  <!-- holographic platform -->
+  <ellipse cx="60" cy="104" rx="44" ry="7" fill="none" stroke="#22d3ee" stroke-opacity=".9" stroke-width="1.6"/>
+  <ellipse cx="60" cy="104" rx="33" ry="5" fill="none" stroke="#67e8f9" stroke-opacity=".6" stroke-width="1"/>
+  <ellipse cx="60" cy="104" rx="22" ry="3.2" fill="#22d3ee" fill-opacity=".25"/>
+  <path d="M38 104 L52 88 M82 104 L68 88" stroke="#22d3ee" stroke-opacity=".25" stroke-width="1"/>
+  <!-- sphere -->
+  <circle cx="60" cy="54" r="33" fill="url(#pcg-core)" stroke="#67e8f9" stroke-opacity=".85" stroke-width="1.2"/>
+  <g clip-path="url(#pcg-clip)">
+    <!-- dotted land masses (stylised, drifting) -->
+    <g fill="url(#pcg-dots)" opacity=".9">
+      <g>
+        <animateTransform attributeName="transform" type="translate" from="-34 0" to="34 0" dur="14s" repeatCount="indefinite"/>
+        <path d="M30 34 q10 -8 22 -2 q6 6 0 12 q-8 4 -6 12 q2 8 -6 10 q-6 -10 -12 -14 q-6 -8 2 -18z"/>
+        <path d="M50 66 q8 2 10 10 q0 10 -8 16 q-4 -12 -4 -16 q-2 -6 2 -10z"/>
+        <path d="M70 32 q10 -4 18 2 q4 8 -4 12 q-6 2 -4 8 q-6 0 -10 -6 q-4 -8 0 -16z"/>
+        <path d="M72 56 q8 0 10 8 q-2 10 -8 12 q-4 -8 -4 -12 q0 -6 2 -8z"/>
+        <path d="M-4 34 q10 -8 22 -2 q6 6 0 12 q-8 4 -6 12 q2 8 -6 10 q-6 -10 -12 -14 q-6 -8 2 -18z"/>
+        <path d="M2 32 q10 -4 18 2 q4 8 -4 12 q-6 2 -4 8 q-6 0 -10 -6 q-4 -8 0 -16z" transform="translate(-34 0)"/>
+      </g>
+    </g>
+    <!-- latitudes -->
+    <g fill="none" stroke="#67e8f9" stroke-opacity=".45" stroke-width=".7">
+      <ellipse cx="60" cy="54" rx="33" ry="9"/>
+      <ellipse cx="60" cy="40" rx="29" ry="7"/>
+      <ellipse cx="60" cy="68" rx="29" ry="7"/>
+    </g>
+    <!-- turning meridians -->
+    <g fill="none" stroke="#67e8f9" stroke-opacity=".55" stroke-width=".7">
+      <ellipse cx="60" cy="54" ry="33" rx="33"><animate attributeName="rx" values="33;0;33" dur="7s" repeatCount="indefinite"/></ellipse>
+      <ellipse cx="60" cy="54" ry="33" rx="22"><animate attributeName="rx" values="22;33;0;22" dur="7s" repeatCount="indefinite"/></ellipse>
+      <ellipse cx="60" cy="54" ry="33" rx="8"><animate attributeName="rx" values="8;0;33;8" dur="7s" repeatCount="indefinite"/></ellipse>
+    </g>
+  </g>
+  <!-- specular highlight -->
+  <ellipse cx="49" cy="40" rx="10" ry="6" fill="#ffffff" fill-opacity=".18" transform="rotate(-25 49 40)"/>
+  <!-- orbits with a travelling light -->
+  <g fill="none" stroke-linecap="round">
+    <ellipse cx="60" cy="54" rx="50" ry="14" transform="rotate(-18 60 54)" stroke="url(#pcg-orbit)" stroke-opacity=".75" stroke-width="1.3"/>
+    <ellipse cx="60" cy="54" rx="50" ry="14" transform="rotate(-18 60 54)" stroke="#ffffff" stroke-width="2.4"
+             stroke-dasharray="10 300" stroke-opacity=".95">
+      <animate attributeName="stroke-dashoffset" from="0" to="-310" dur="3.5s" repeatCount="indefinite"/>
+    </ellipse>
+    <ellipse cx="60" cy="54" rx="44" ry="20" transform="rotate(28 60 54)" stroke="#e879f9" stroke-opacity=".5" stroke-width=".9"
+             stroke-dasharray="2 4"/>
+  </g>
+  <circle cx="108" cy="40" r="1.6" fill="#f0abfc"><animate attributeName="opacity" values="1;.2;1" dur="2s" repeatCount="indefinite"/></circle>
+  <circle cx="16" cy="70" r="1.3" fill="#67e8f9"><animate attributeName="opacity" values=".2;1;.2" dur="2.6s" repeatCount="indefinite"/></circle>
+</svg>"""
+
+
+def globe_link(href: str = "world", label: str = "World"):
+    html(f'<a class="pc-globe-link" href="{href}" target="_self" title="Open the world map">{GLOBE_SVG}'
+         f'<span class="lbl">{label}</span></a>')
