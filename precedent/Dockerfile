@@ -14,6 +14,8 @@ COPY requirements.txt .
 RUN pip install -r requirements.txt
 
 COPY config.py app.py ./
+COPY .streamlit ./.streamlit
+COPY ui ./ui
 COPY mcp_server ./mcp_server
 COPY knowledge ./knowledge
 COPY agent ./agent

@@ -21,7 +21,7 @@ hosted inference.
 ```mermaid
 flowchart LR
     subgraph UI["UI: app.py (Streamlit)"]
-        Q[Question box + presets] --> R[Chart, series, verification, steps]
+        Q["Analyze page: question + presets<br/>Chat page: conversation with follow-ups"] --> R[Chart, series, verification, steps]
     end
 
     subgraph AGENT["3. Agent layer: agent/"]
@@ -146,6 +146,20 @@ python -m agent.cli --steps "How did unemployment respond to the last three rate
 streamlit run app.py                            # 4. UI at http://localhost:8501
 ```
 
+The UI has two pages:
+
+- **Analyze**: one question (or one of four presets) in, a chart, the FRED
+  series used, the verification result and a cited explanation out, with each
+  agent step in a collapsible section.
+- **Chat**: a conversation. Each reply is a full agent run through the same
+  MCP tools and verification. Follow-ups such as "now do the same for payroll
+  employment" see the last three answers and the data handles they produced
+  (summaries only, never rows), so the agent can reuse dates and data instead of
+  fetching again. A short factual reply may skip the chart; any reply with data
+  is checked the same way as on the Analyze page.
+
+Usage statistics are switched off for this project in `.streamlit/config.toml`.
+
 Optional, the passive layer (run once, or leave it looping):
 
 ```bash
@@ -218,7 +232,8 @@ precedent/
   knowledge/           2. RAG layer: corpus/*.md and rag.py (recall)
   agent/               3. Agent layer: runner, tools, SandboxedExecutor, verifier, prompts
   passive/             scheduled collector (no inference)
-  app.py               Streamlit UI
+  app.py               Streamlit entry point (Analyze and Chat pages)
+  ui/                  the two pages and shared rendering
   evals/               questions.json and run_evals.py
   tests/               offline tests
 ```
@@ -230,7 +245,12 @@ precedent/
   the single revision limit the damage, but some questions will end with a
   failed verification. The UI shows that plainly rather than hiding it. Compare
   with a larger model using the evals.
-- **Speed.** On CPU only, a run can take several minutes.
+- **Speed.** On CPU only, a run can take 10-20 minutes (about 16 minutes on a
+  typical laptop for the first preset). In chat, every reply is a full agent
+  run, so a conversation is slow; follow-ups that reuse earlier handles are
+  faster because they skip fetching.
+- **Chat memory is short.** Only the last three turns go to the model, to keep
+  the context small for a 7B model.
 - **Verification is strict and narrow.** It checks units, coverage, and that
   each cited number matches FRED. It does not judge whether the reasoning is
   sound, and it rejects any uncited number (including well-known ones like the

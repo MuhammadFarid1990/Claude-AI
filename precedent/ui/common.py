@@ -1,0 +1,114 @@
+"""Rendering shared by the Analyze and Chat pages."""
+from __future__ import annotations
+
+import json
+import urllib.request
+from pathlib import Path
+
+import pandas as pd
+import streamlit as st
+
+import config
+from agent.runner import MAX_REVISION_STEPS, MAX_STEPS
+
+
+@st.cache_data(ttl=30)
+def ollama_models() -> list[str] | None:
+    try:
+        with urllib.request.urlopen(f"{config.OLLAMA_BASE_URL}/api/tags", timeout=3) as r:
+            return [m["name"] for m in json.loads(r.read()).get("models", [])]
+    except Exception:
+        return None
+
+
+def sidebar_setup() -> str:
+    """Setup status in the sidebar; returns the chosen reasoning model."""
+    with st.sidebar:
+        st.header("Setup")
+        key_ok = bool(config.fred_api_key())
+        st.markdown(f"{'✅' if key_ok else '❌'} FRED_API_KEY")
+        if not key_ok:
+            st.caption("Get a free key at https://fredaccount.stlouisfed.org/apikeys and put it in .env. "
+                       "Cached data still works without it.")
+        models = ollama_models()
+        if models is None:
+            st.markdown(f"❌ Ollama at `{config.OLLAMA_BASE_URL}`")
+            st.caption("Start Ollama, then: `ollama pull qwen2.5-coder:7b` and `ollama pull nomic-embed-text`.")
+        else:
+            for m in (config.OLLAMA_MODEL, config.OLLAMA_EMBED_MODEL):
+                have = any(x == m or x.startswith(m + ":") for x in models)
+                st.markdown(f"{'✅' if have else '❌'} `{m}`")
+        st.divider()
+        model = st.text_input("Reasoning model", value=config.OLLAMA_MODEL, key="model_name")
+        st.caption(f"Step cap: {MAX_STEPS} (+{MAX_REVISION_STEPS} for one revision after a failed check).")
+    return model
+
+
+def step_label(s: dict) -> str:
+    if s["phase"] == "check":
+        rep = s["report"]
+        return f"🔎 Check ({s['step']}): {'passed' if rep['passed'] else 'failed'}"
+    tools = [t["tool"] for t in s.get("tool_calls", [])]
+    failed = any(not t["ok"] for t in s.get("tool_calls", [])) or s.get("error")
+    kind = "revision" if s["phase"] == "revision" else "step"
+    what = ", ".join(dict.fromkeys(tools)) or "code"
+    return f"{'↩️' if failed else '▶️'} {kind.title()} {s['step']}: {what}" + (" (error, retrying)" if failed else "")
+
+
+def render_step_body(s: dict):
+    if s["phase"] == "check":
+        render_checks(s["report"])
+        return
+    for t in s.get("tool_calls", []):
+        st.markdown(f"{'✅' if t['ok'] else '❌'} `{t['tool']}({json.dumps(t['args'], default=str)[:200]})` → "
+                    f"{str(t['info'])[:400]}")
+    if s.get("code"):
+        st.code(s["code"], language="python")
+    if s.get("observations"):
+        st.text(s["observations"][:1500])
+    if s.get("error"):
+        st.error(s["error"][:1500])
+
+
+def render_steps(steps: list[dict]):
+    for s in steps:
+        with st.expander(step_label(s), expanded=False):
+            render_step_body(s)
+
+
+def render_checks(report: dict):
+    for c in report.get("checks", []):
+        st.markdown(f"{'✅' if c['ok'] else '❌'} **{c['name']}**: {c['detail']}")
+
+
+def run_meta(out) -> str:
+    calls = out.fred_calls or {}
+    meta = (f"{out.n_steps} steps · revised: {'yes' if out.revised else 'no'} · "
+            f"FRED calls: {calls.get('cache', 0)} from cache, {calls.get('network', 0)} network"
+            f"{', ' + str(calls.get('stale-cache')) + ' stale' if calls.get('stale-cache') else ''}"
+            f" · {out.elapsed_s}s")
+    if out.from_answer_cache:
+        meta = "Served from answer cache (no model or FRED calls now). Original run: " + meta
+    return meta
+
+
+def render_series(out):
+    if out.series:
+        st.dataframe(pd.DataFrame(out.series).rename(columns={"id": "Series id", "title": "Title", "units": "Units",
+                                                              "frequency": "Frequency"}),
+                     hide_index=True, width="stretch")
+    if out.recall_sources:
+        st.caption("Knowledge notes consulted: " + ", ".join(out.recall_sources))
+
+
+def verification_badge(out):
+    v = out.verification or {}
+    if v.get("passed"):
+        st.success("✅ Verification passed")
+    else:
+        st.warning("⚠️ Verification failed: treat with caution")
+
+
+def chart(out, width="stretch"):
+    if out.chart and Path(out.chart).exists():
+        st.image(out.chart, width=width)

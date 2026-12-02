@@ -23,7 +23,7 @@ from smolagents.memory import ActionStep
 
 import config
 from agent.executor import ALLOWED_IMPORTS, AUTHORIZED_PATTERNS, build_executor
-from agent.prompts import INSTRUCTIONS, revision_prompt
+from agent.prompts import CHAT_NOTE, INSTRUCTIONS, revision_prompt
 from agent.tools import RunContext, build_tools
 from agent.verify import Verifier, normalize_final
 from mcp_server.fred_client import cache_stats, connect
@@ -48,6 +48,8 @@ class RunOutput:
     revised: bool = False
     fred_calls: dict = field(default_factory=dict)
     recall_sources: list[str] = field(default_factory=list)
+    handles: list[dict] = field(default_factory=list)  # compact summaries of the handles the answer used
+    task: str = ""  # what the agent was actually given (question plus any chat history)
     from_answer_cache: bool = False
     error: str | None = None
     elapsed_s: float = 0.0
@@ -61,13 +63,13 @@ def _cache_conn():
     return conn
 
 
-def _key(question: str, model: str) -> str:
-    return hashlib.sha256(f"{' '.join(question.lower().split())}|{model}".encode()).hexdigest()
+def _key(task: str, model: str) -> str:
+    return hashlib.sha256(f"{' '.join(task.lower().split())}|{model}".encode()).hexdigest()
 
 
-def cached_answer(question: str, model: str) -> RunOutput | None:
+def cached_answer(task: str, model: str) -> RunOutput | None:
     with _cache_conn() as c:
-        row = c.execute("SELECT created, result FROM answers WHERE key=?", (_key(question, model),)).fetchone()
+        row = c.execute("SELECT created, result FROM answers WHERE key=?", (_key(task, model),)).fetchone()
     if not row or time.time() - row[0] > ANSWER_CACHE_TTL_S:
         return None
     out = RunOutput(**json.loads(row[1]))
@@ -80,7 +82,7 @@ def cached_answer(question: str, model: str) -> RunOutput | None:
 def store_answer(out: RunOutput):
     with _cache_conn() as c:
         c.execute("INSERT OR REPLACE INTO answers VALUES (?,?,?,?,?)",
-                  (_key(out.question, out.model), out.question, out.model, time.time(), json.dumps(asdict(out))))
+                  (_key(out.task or out.question, out.model), out.question, out.model, time.time(), json.dumps(asdict(out))))
 
 
 # ---------------- MCP + agent wiring ----------------
@@ -90,29 +92,61 @@ def mcp_server_params(extra_env: dict | None = None):
     return StdioServerParameters(command=sys.executable, args=["-m", "mcp_server.server"], cwd=str(config.ROOT), env=env)
 
 
+def _step_dict(st: ActionStep, phase: str, ctx: RunContext) -> dict:
+    t0, t1 = st.timing.start_time, st.timing.end_time or time.time()
+    tools = [e for e in ctx.tool_log if t0 <= e["ts"] <= t1]
+    return {
+        "phase": phase,
+        "step": st.step_number,
+        "code": st.code_action or "",
+        "observations": (st.observations or "")[:2000],
+        "error": str(st.error) if st.error else None,
+        "tool_calls": [{k: e[k] for k in ("tool", "args", "ok", "info")} for e in tools],
+        "seconds": round(t1 - t0, 1),
+    }
+
+
 def _steps_from_memory(agent, phase: str, ctx: RunContext, start_index: int) -> list[dict]:
-    out = []
-    for st in agent.memory.steps[start_index:]:
-        if not isinstance(st, ActionStep):
-            continue
-        t0, t1 = st.timing.start_time, st.timing.end_time or time.time()
-        tools = [e for e in ctx.tool_log if t0 <= e["ts"] <= t1]
-        out.append({
-            "phase": phase,
-            "step": st.step_number,
-            "code": st.code_action or "",
-            "observations": (st.observations or "")[:2000],
-            "error": str(st.error) if st.error else None,
-            "tool_calls": [{k: e[k] for k in ("tool", "args", "ok", "info")} for e in tools],
-            "seconds": round(t1 - t0, 1),
-        })
-    return out
+    return [_step_dict(st, phase, ctx) for st in agent.memory.steps[start_index:] if isinstance(st, ActionStep)]
 
 
-def build_agent(model, tools, ctx: RunContext) -> CodeAgent:
+def compose_task(question: str, history: list[dict] | None) -> str:
+    """Prefix a chat question with the earlier turns: their answers and the data handles they made.
+    Only summaries go in, never rows, so the context stays small."""
+    if not history:
+        return question
+    lines = ["Conversation so far. The data handles listed still exist: reuse them with load(handle), "
+             "cite() and cite_change() instead of fetching again when they fit the new question."]
+    for i, turn in enumerate(history, 1):
+        lines.append(f"Q{i}: {turn['question']}")
+        lines.append(f"A{i}: {turn.get('answer', '')[:800]}")
+        for h in turn.get("handles", []):
+            lines.append(f"   handle {h['handle']}: {h.get('description', '')}")
+    lines.append(f"New question (answer this one): {question}")
+    return "\n".join(lines)
+
+
+def describe_handle(h: dict) -> dict:
+    """Compact, row-free description of a handle for chat history."""
+    if h.get("paths") is not None:
+        desc = (f"event_window of {h['series_id']} ({h['units']}), columns {h.get('columns')}, "
+                f"t from -{h.get('months_before')} to +{h.get('months_after')}")
+    elif h.get("series_ids"):
+        desc = f"aligned frame of {h['series_ids']} ({h.get('frequency')}), {h.get('start')}..{h.get('end')}"
+    else:
+        desc = f"{h.get('series_id')} ({h.get('units')}, {h.get('frequency')}), {h.get('start')}..{h.get('end')}"
+    return {"handle": h["handle"], "description": desc, "summary": h}
+
+
+def build_agent(model, tools, ctx: RunContext, on_step=None) -> CodeAgent:
     def stop_on_missing_key(step, agent=None):
         if ctx.fred_key_missing and agent is not None:
             agent.interrupt()
+        if on_step is not None and isinstance(step, ActionStep):
+            try:
+                on_step(_step_dict(step, ctx.phase, ctx))
+            except Exception:  # a UI callback must never break the run
+                pass
 
     agent = CodeAgent(
         tools=tools,
@@ -130,8 +164,12 @@ def build_agent(model, tools, ctx: RunContext) -> CodeAgent:
 
 
 def run_question(question: str, model=None, use_cache: bool = True, knowledge=None,
-                 mcp_env: dict | None = None) -> RunOutput:
-    """model: a smolagents Model, or an Ollama model name, or None for OLLAMA_MODEL."""
+                 mcp_env: dict | None = None, history: list[dict] | None = None, on_step=None,
+                 require_chart: bool = True) -> RunOutput:
+    """model: a smolagents Model, or an Ollama model name, or None for OLLAMA_MODEL.
+    history: earlier chat turns, each {"question", "answer", "handles": [describe_handle(...)]}.
+    on_step: called with each step dict as it finishes (for live progress in the UI).
+    require_chart: False in chat, where a short factual reply may not need a chart."""
     from smolagents import MCPClient
 
     from agent.ollama_model import OllamaModel
@@ -140,12 +178,17 @@ def run_question(question: str, model=None, use_cache: bool = True, knowledge=No
     if model is None or isinstance(model, str):
         model = OllamaModel(model or config.OLLAMA_MODEL)
     model_name = getattr(model, "model_id", None) or type(model).__name__
-    if use_cache and (hit := cached_answer(question, model_name)):
+    task = compose_task(question, history)
+    if not require_chart:
+        task += CHAT_NOTE
+    if use_cache and (hit := cached_answer(task, model_name)):
         return hit
 
     t_start = time.time()
-    out = RunOutput(question=question, model=model_name)
+    out = RunOutput(question=question, model=model_name, task=task)
     ctx = RunContext(question)
+    for turn in history or []:  # earlier turns' handles may be reused and cited
+        ctx.handles += [h["summary"] for h in turn.get("handles", []) if "summary" in h]
     store = HandleStore()
     knowledge = knowledge or Knowledge()
     fred_conn = connect()
@@ -153,7 +196,7 @@ def run_question(question: str, model=None, use_cache: bool = True, knowledge=No
     with MCPClient(mcp_server_params(mcp_env), structured_output=False) as mcp_tools:
         mcp = {t.name: t for t in mcp_tools}
         tools = build_tools(ctx, mcp, knowledge, store)
-        agent = build_agent(model, tools, ctx)
+        agent = build_agent(model, tools, ctx, on_step)
         by_name = {t.name: t for t in tools}
 
         def _bypass_guard(fn):
@@ -171,7 +214,7 @@ def run_question(question: str, model=None, use_cache: bool = True, knowledge=No
 
         result, error = None, None
         try:
-            result = agent.run(question)
+            result = agent.run(task)
         except Exception as e:
             error = f"{type(e).__name__}: {e}"
         out.steps += _steps_from_memory(agent, "agent", ctx, 0)
@@ -181,29 +224,36 @@ def run_question(question: str, model=None, use_cache: bool = True, knowledge=No
         elif error and result is None:
             out.error = error
         else:
-            report = verifier.verify(result, ctx)
+            report = verifier.verify(result, ctx, require_chart)
             out.verification_history.append(report.as_dict())
             out.steps.append({"phase": "check", "step": "verify-1", "report": report.as_dict()})
+            if on_step:
+                on_step(out.steps[-1])
             if not report.passed:
                 out.revised = True
+                ctx.phase = "revision"
                 n_before = len(agent.memory.steps)
                 try:
                     result = agent.run(revision_prompt(report.feedback()), reset=False, max_steps=MAX_REVISION_STEPS)
                 except Exception as e:
                     out.error = f"revision failed: {type(e).__name__}: {e}"
                 out.steps += _steps_from_memory(agent, "revision", ctx, n_before)
-                report = verifier.verify(result, ctx)
+                report = verifier.verify(result, ctx, require_chart)
                 out.verification_history.append(report.as_dict())
                 out.steps.append({"phase": "check", "step": "verify-2", "report": report.as_dict()})
+                if on_step:
+                    on_step(out.steps[-1])
             out.verification = report.as_dict()
             final, _ = normalize_final(result)
             if final:
                 out.answer = str(final["answer"])
-                out.chart = str(final.get("chart") or (ctx.charts[-1]["path"] if ctx.charts else "")) or None
+                fallback = ctx.charts[-1]["path"] if (ctx.charts and require_chart) else ""
+                out.chart = str(final.get("chart") or fallback) or None
                 sids = []
                 for h in ctx.handles:
                     if h["handle"] in final["handles"]:
                         sids += h.get("series_ids") or [h["series_id"]]
+                        out.handles.append(describe_handle(h))
                 for sid in dict.fromkeys(sids):
                     info = verifier.info(sid)
                     out.series.append({"id": sid, "title": info.get("title"), "units": info.get("units"),

@@ -31,7 +31,7 @@ COUNT_WORDS = re.compile(r"^\s*(months?|years?|cycles?|episodes?|quarters?|weeks
                          r"recessions?|times|series|steps?|of the|percent of the)\b", re.I)
 ACKNOWLEDGE_PARTIAL = re.compile(r"ongoing|so far|to date|through|latest|incomplete|not yet|partial", re.I)
 TRANSFORM_LABELS = {"yoy_pct": ("percent",), "pct_change": ("percent",), "diff": ("percentage points", "change")}
-FINAL_KEYS = ("answer", "chart", "handles")
+FINAL_KEYS = ("answer", "handles")
 
 
 @dataclass
@@ -79,6 +79,7 @@ def normalize_final(result) -> tuple[dict | None, str]:
     missing = [k for k in FINAL_KEYS if k not in result]
     if missing:
         return None, f"final_answer dict is missing keys {missing}"
+    result.setdefault("chart", None)
     if isinstance(result["handles"], str):
         result["handles"] = [result["handles"]]
     result["handles"] = [h.get("handle") if isinstance(h, dict) else str(h) for h in result["handles"]]
@@ -258,7 +259,7 @@ class Verifier:
         words = len(CITATION.sub("", text).split())
         return Check("length", words < MAX_WORDS, f"{words} words (limit {MAX_WORDS}, citations excluded)")
 
-    def verify(self, result, ctx) -> Report:
+    def verify(self, result, ctx, require_chart: bool = True) -> Report:
         final, err = normalize_final(result)
         if final is None:
             return Report(False, [Check("format", False, err)])
@@ -269,6 +270,14 @@ class Verifier:
         checks = []
         if unknown:
             checks.append(Check("handles", False, f"unknown handles {unknown}; use the 'handle' values tools returned"))
-        checks += [self.check_units(final, ctx, used), self.check_coverage(final, ctx, used, text),
-                   self.check_numbers(text), self.check_length(text)]
+        has_cites = bool(CITATION.search(text))
+        if not require_chart and not final.get("chart"):
+            checks.append(Check("units", True, "no chart in this reply"))
+        else:
+            checks.append(self.check_units(final, ctx, used))
+        if not require_chart and not used and not has_cites:
+            checks.append(Check("coverage", True, "no data used in this reply"))
+        else:
+            checks.append(self.check_coverage(final, ctx, used, text))
+        checks += [self.check_numbers(text), self.check_length(text)]
         return Report(all(c.ok for c in checks), checks)

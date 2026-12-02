@@ -52,6 +52,7 @@ class RunContext:
     charts: list[dict] = field(default_factory=list)
     tool_log: list[dict] = field(default_factory=list)
     fred_key_missing: str | None = None
+    phase: str = "agent"  # "agent" or "revision", for step labels
     run_id: str = field(default_factory=lambda: time.strftime("%Y%m%d-%H%M%S"))
 
     def __post_init__(self):

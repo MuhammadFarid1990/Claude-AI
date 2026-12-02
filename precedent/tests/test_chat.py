@@ -1,0 +1,57 @@
+"""Chat: a follow-up turn sees earlier answers and reuses their data handles."""
+import unittest
+
+from tests.test_agent import FAKE_ENV, SCRIPT, ScriptedModel, block  # sets test env vars
+from agent import runner
+from knowledge.rag import Knowledge
+from tests.fake_embed import fake_embed
+
+
+class SpyModel(ScriptedModel):
+    def generate(self, messages, stop_sequences=None, **kw):
+        self.seen = " ".join(str(getattr(m, "content", m)) for m in messages)
+        return super().generate(messages, stop_sequences, **kw)
+
+
+class ChatTest(unittest.TestCase):
+    def test_follow_up_reuses_handle_without_refetching(self):
+        kb = Knowledge(embed=fake_embed)
+        first = runner.run_question("How did unemployment respond to the last three rate-hike cycles?",
+                                    model=ScriptedModel(SCRIPT), use_cache=False, knowledge=kb,
+                                    mcp_env=FAKE_ENV, require_chart=False)
+        self.assertTrue(first.verification["passed"])
+        self.assertEqual(len(first.handles), 1)
+        h = first.handles[0]["handle"]
+        self.assertNotIn("rows", first.handles[0]["description"])
+
+        follow = SpyModel([block("reuse", f'a = cite("{h}", 0, "2015-12-16")\n'
+                                          f'final_answer({{"answer": f"At t=0 it was {{a}}.", "chart": None, '
+                                          f'"handles": ["{h}"]}})')])
+        history = [{"question": first.question, "answer": first.answer, "handles": first.handles}]
+        out = runner.run_question("What value did it have at t=0 for the middle column?", model=follow,
+                                  use_cache=False, knowledge=kb, mcp_env=FAKE_ENV, history=history,
+                                  require_chart=False)
+        self.assertIn("Conversation so far", follow.seen)
+        self.assertIn(h, follow.seen)
+        self.assertTrue(out.verification["passed"], out.verification)
+        self.assertEqual(out.n_steps, 1)
+        self.assertIn("as of 2015-12-01", out.answer)
+        self.assertIsNone(out.chart)
+
+    def test_chart_still_required_on_analyze(self):
+        kb = Knowledge(embed=fake_embed)
+        m = ScriptedModel([block("text only", 'final_answer({"answer": "No data needed.", "chart": None, '
+                                              '"handles": []})')] * 3)
+        out = runner.run_question("What does UNRATE measure?", model=m, use_cache=False, knowledge=kb,
+                                  mcp_env=FAKE_ENV)
+        self.assertFalse(out.verification["passed"])
+        chat = runner.run_question("What does UNRATE measure?",
+                                   model=ScriptedModel([block("text only", 'final_answer({"answer": "It measures '
+                                                              'the share of the labor force without a job.", '
+                                                              '"chart": None, "handles": []})')]),
+                                   use_cache=False, knowledge=kb, mcp_env=FAKE_ENV, require_chart=False)
+        self.assertTrue(chat.verification["passed"], chat.verification)
+
+
+if __name__ == "__main__":
+    unittest.main()

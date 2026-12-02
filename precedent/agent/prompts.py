@@ -58,6 +58,11 @@ to the final_answer dict. If you plot a percent change of an index (for example 
 label the axis 'Percent change from year ago' and add "chart_transform": "yoy_pct".
 """
 
+CHAT_NOTE = (
+    "\n(This is a chat reply. Make a chart when you compare or show data. For a short factual reply without "
+    "data you may skip the chart and call final_answer({\"answer\": text, \"chart\": None, \"handles\": []}).)"
+)
+
 
 def revision_prompt(feedback: str) -> str:
     return (
