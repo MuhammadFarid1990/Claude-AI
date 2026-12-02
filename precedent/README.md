@@ -174,6 +174,11 @@ The UI has three pages:
   - In the app this page is presented as the Knowledge-Grounded Generation
     layer. Strictly, retrieval covers the notes; the numbers come from the
     locally stored FRED snapshot.
+- **What the notes say about today's readings:** each card reads today's
+  value from the local data (cited, for example "4.1%, up 0.4 pp over the past
+  year" or "the curve is positive again after an inversion"), turns that reading
+  into a question, and retrieves the closest passage. When the data changes, the
+  question and the passage change with it.
 - **✦ Ask Prism** opens a pop-up, and only this path calls ContextFabric live:
   - **Dashboard tab, in seconds:** Knowledge-Grounded Generation picks the
     series (glossary index plus a small topic map) and the event dates
@@ -224,6 +229,29 @@ python -m passive.collect --loop --every-hours 6
 
 A 7B model on CPU can take several minutes per question. A GPU or Apple Silicon
 is much faster. Repeat questions come from the answer cache instantly.
+
+## Keeping the data fresh
+
+Most of these FRED series are published monthly (the yield-curve spread is
+daily), so "fresh" means the latest release, not a new number every day.
+
+- **Automatic:** when Economic Optical opens and the local snapshot is more
+  than a day old, it shows the stored data at once and fetches the latest
+  values in the background, then updates itself. **↻ Refresh snapshot** does
+  the same on demand.
+- **Scheduled, even when the app is closed (Windows):** run this once in
+  PowerShell, adjusting the path if the project lives elsewhere. It refreshes
+  the whole watchlist every morning and logs to `data\collector.log`:
+
+  ```powershell
+  schtasks /Create /SC DAILY /ST 07:30 /TN "Precedent collector" /TR "C:\Users\HP\Claude-AI\precedent\scripts\collect_daily.bat"
+  ```
+
+  To remove it: `schtasks /Delete /TN "Precedent collector" /F`.
+- **macOS / Linux:** add a cron line such as
+  `30 7 * * * cd /path/to/precedent && .venv/bin/python -m passive.collect`.
+- **Docker:** `docker compose --profile collector up` runs the collector every
+  6 hours.
 
 ## Run in Docker
 

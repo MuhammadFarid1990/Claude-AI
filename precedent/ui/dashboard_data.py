@@ -240,18 +240,99 @@ def range_charts(snap: Snapshot, rng: str, history: dict, out_dir=None) -> tuple
     return paths, notes
 
 
-# ---------------- Knowledge-Grounded Generation: context ----------------
-CONTEXT_QUERIES = {
-    "unrate": ("Unemployment rate", "👥", "How does unemployment respond after the Fed raises rates? "
-                                         "Lags between policy and the labor market."),
-    "payems": ("Payroll change", "💼", "How should monthly payroll growth be read? Noise, revisions and "
-                                      "three-month averages."),
-    "corepce": ("Core PCE inflation", "🔥", "Core PCE inflation, core CPI and the Fed's 2% inflation target."),
-    "fedfunds": ("Fed funds rate", "🏛️", "Is monetary policy restrictive? Real policy rate compared with the "
-                                        "neutral rate."),
-    "spread": ("10y–2y spread", "〰️", "Yield curve inversion of the 10-year minus 2-year spread as a "
-                                      "recession signal."),
-}
+# ---------------- Knowledge-Grounded Generation: context for today's readings ----------------
+INFLATION_TARGET = 2.0  # the Fed's target, stated for PCE inflation (see series_glossary.md)
+
+
+def readings(snap: Snapshot) -> list[dict]:
+    """One reading per indicator: a cited fact from the snapshot and the question it raises.
+    The question depends on the reading, so the retrieved passage changes when the data does."""
+    S, out = snap.series, []
+    if "UNRATE" in S:
+        s = S["UNRATE"]
+        d, _, _ = change_over(s, "1Y")
+        v, when = s.iloc[-1], s.index[-1].date()
+        if d >= 0.3:
+            fact, q = (f"{v:.1f}% and up {d:.1f} pp over the past year",
+                       "Unemployment rising after Fed rate hikes: lags, and when a rise has signalled recession")
+        elif d <= -0.3:
+            fact, q = (f"{v:.1f}% and down {abs(d):.1f} pp over the past year",
+                       "Unemployment falling during the early part of a hiking cycle when the labor market is strong")
+        else:
+            fact, q = (f"{v:.1f}%, roughly steady over the past year ({d:+.1f} pp)",
+                       "Unemployment near its low: when has it bottomed near the end of a hiking cycle?")
+        out.append({"key": "unrate", "label": "Unemployment rate", "icon": "👥", "fact": fact, "query": q,
+                    "cite": f"[UNRATE, Percent, as of {when}]"})
+    if "PAYEMS" in S:
+        ch = S["PAYEMS"].diff().dropna()
+        avg3 = ch.iloc[-3:].mean()
+        if avg3 < 0:
+            fact, q = (f"payrolls fell by {abs(avg3):,.0f}k a month on average over the last three months",
+                       "Consecutive months of falling payrolls and recessions")
+        elif avg3 < 100:
+            fact, q = (f"payroll gains averaged {avg3:,.0f}k a month over the last three months",
+                       "Payroll growth needed to keep unemployment steady (breakeven) and why estimates differ")
+        else:
+            fact, q = (f"payroll gains averaged {avg3:,.0f}k a month over the last three months",
+                       "How to read strong monthly payroll growth: noise, revisions and three-month averages")
+        out.append({"key": "payems", "label": "Payroll change", "icon": "💼", "fact": fact, "query": q,
+                    "cite": f"[PAYEMS, change in Thousands of Persons, {ch.index[-4].date()} to {ch.index[-1].date()}]"})
+    if "PCEPILFE" in S:
+        y = yoy(S["PCEPILFE"])
+        v = y.iloc[-1]
+        if v > INFLATION_TARGET + 0.5:
+            fact, q = (f"{v:.1f}% over 12 months, above the Fed's 2% goal",
+                       "Core PCE inflation above the Fed's 2% target and how it is measured")
+        elif v < INFLATION_TARGET - 0.5:
+            fact, q = (f"{v:.1f}% over 12 months, below the Fed's 2% goal",
+                       "Core inflation below the 2% target: core PCE versus core CPI")
+        else:
+            fact, q = (f"{v:.1f}% over 12 months, close to the Fed's 2% goal",
+                       "Core PCE inflation near the Fed's 2% target: momentum from 3-month and 6-month rates")
+        out.append({"key": "corepce", "label": "Core PCE inflation", "icon": "🔥", "fact": fact, "query": q,
+                    "cite": f"[PCEPILFE, percent change, {(y.index[-1] - pd.DateOffset(years=1)).date()} to "
+                            f"{y.index[-1].date()}]"})
+    if "FEDFUNDS" in S and "PCEPILFE" in S:
+        ff, y = S["FEDFUNDS"], yoy(S["PCEPILFE"])
+        real = ff.iloc[-1] - y.iloc[-1]
+        if real > 1.0:
+            q = "Real policy rate well above zero: is policy restrictive compared with the neutral rate?"
+        elif real < 0:
+            q = "Negative real policy rate: policy below neutral estimates"
+        else:
+            q = "Real policy rate near common neutral-rate estimates, and why r-star is uncertain"
+        out.append({"key": "fedfunds", "label": "Fed funds rate", "icon": "🏛️",
+                    "fact": f"{ff.iloc[-1]:.2f}%; minus core PCE inflation that is a real rate of about {real:.1f}%",
+                    "query": q, "cite": f"[FEDFUNDS, Percent, as of {ff.index[-1].date()}]"})
+    if "T10Y2Y" in S:
+        s = S["T10Y2Y"]
+        v, when = s.iloc[-1], s.index[-1].date()
+        recent = s[s.index >= s.index[-1] - pd.DateOffset(years=2)]
+        if v < 0:
+            fact, q = (f"{v:.2f} pp: inverted", "Yield curve inversion as a recession signal and its lead time")
+        elif (recent < 0).any():
+            fact, q = (f"{v:.2f} pp: positive again after an inversion in the past two years",
+                       "False or early inversion signals, and the long 2022-2024 inversion")
+        else:
+            fact, q = (f"{v:.2f} pp: not inverted", "What the 10-year minus 2-year Treasury spread signals")
+        out.append({"key": "spread", "label": "10y–2y spread", "icon": "〰️", "fact": fact, "query": q,
+                    "cite": f"[T10Y2Y, Percent, as of {when}]"})
+    return out
+
+
+def reading_context(snap: Snapshot, knowledge=None) -> tuple[list[dict], str | None]:
+    """Retrieve the closest passage for each reading's question."""
+    from knowledge.rag import Knowledge
+    kb = knowledge or Knowledge()
+    out = []
+    try:
+        for r in readings(snap):
+            top = kb.recall(r["query"], k=1)[0]
+            out.append({**r, "source": top["source"], "heading": top["heading"], "score": top["score"],
+                        "snippet": snippet(top["text"], 200)})
+        return out, None
+    except Exception as e:  # Ollama down: show the readings without passages
+        return [{**r, "source": "", "heading": "", "score": 0.0, "snippet": ""} for r in readings(snap)], str(e)
 
 
 def snippet(text: str, limit: int = 260) -> str:
@@ -266,27 +347,29 @@ def snippet(text: str, limit: int = 260) -> str:
 
 
 def rag_bundle(knowledge=None) -> dict:
-    """History windows, one context passage per indicator, and index stats. Falls back to reading
-    the notes directly (history only) when embeddings are offline."""
+    """History windows and index stats. Falls back to reading the notes directly (history only)
+    when embeddings are offline."""
     from knowledge.history import history_from_files, retrieve_history
     from knowledge.rag import Knowledge
     kb = knowledge or Knowledge()
     try:
         kb.build()
-        history = retrieve_history(kb)
-        context = []
-        for key, (label, icon, q) in CONTEXT_QUERIES.items():
-            top = kb.recall(q, k=1)[0]
-            context.append({"key": key, "label": label, "icon": icon, "query": q, "source": top["source"],
-                            "heading": top["heading"], "score": top["score"], "snippet": snippet(top["text"], 200)})
-        return {"history": history, "context": context, "kb": kb.stats(), "error": None}
+        return {"history": retrieve_history(kb), "kb": kb.stats(), "error": None}
     except Exception as e:  # Ollama down
         stats = {}
         try:
             stats = kb.stats()
         except Exception:
             pass
-        return {"history": history_from_files(), "context": [], "kb": stats, "error": str(e)}
+        return {"history": history_from_files(), "kb": stats, "error": str(e)}
+
+
+# ---------------- automatic daily refresh ----------------
+AUTO_REFRESH_AFTER_S = 24 * 3600
+
+
+def needs_refresh(snap: Snapshot, now: float | None = None) -> bool:
+    return bool(config.fred_api_key()) and (now or time.time()) - snap.version > AUTO_REFRESH_AFTER_S
 
 
 # ---------------- side panels ----------------

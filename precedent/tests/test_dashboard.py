@@ -53,7 +53,6 @@ class DashboardTest(unittest.TestCase):
         self.assertIn(("2007-12-01", "2009-06-01"), b["history"]["recessions"])
         self.assertIn(("2022-03-16", "2023-07-26", "2022-2023"), b["history"]["hikes"])
         self.assertFalse(any(a == "2007-09-18" for a, _, _ in b["history"]["hikes"]))  # a cut, not a hike
-        self.assertEqual([c["key"] for c in b["context"]], ["unrate", "payems", "corepce", "fedfunds", "spread"])
         self.assertEqual(b["kb"]["passages"], b["kb"]["indexed"])
 
     def test_rag_offline_falls_back_to_notes(self):

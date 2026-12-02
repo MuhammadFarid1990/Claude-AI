@@ -335,6 +335,15 @@ button[data-testid="stBaseButton-primaryFormSubmit"]:hover {
   background: linear-gradient(90deg, #3d6bff, #a855f7, #ff5f9e) !important; color: #fff !important; border: none !important;
   box-shadow: 0 0 16px rgba(214,61,255,.45);
 }
+
+.pc-ctx .fact { font-size: .84rem; color: #fff; font-weight: 650; line-height: 1.4; padding: .5rem .65rem;
+  border-radius: 12px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.08); }
+.pc-ctx .fact .now { display: inline-block; font-size: .62rem; letter-spacing: .1em; text-transform: uppercase;
+  font-weight: 800; color: #fff; padding: .08rem .45rem; margin-right: .4rem; border-radius: 999px;
+  background: linear-gradient(90deg, #3d6bff, #d63dff); vertical-align: 1px; }
+.pc-fresh { display: inline-flex; align-items: center; gap: .5rem; font-size: .78rem; color: var(--muted);
+  padding: .35rem .8rem; border-radius: 999px; background: rgba(255,255,255,.04); border: 1px solid var(--line-soft); }
+.pc-fresh.busy { color: #fde68a; border-color: rgba(245,158,11,.35); }
 </style>
 """
 
@@ -418,14 +427,21 @@ def layer_strip(items):
 
 
 def context_cards(items):
-    cards = "".join(
-        f'<div class="pc-ctx"><div class="hd">{c["icon"]} {_esc(c["label"])}</div>'
-        f'<div class="q">“{_esc(c["query"])}”</div><div class="tx">{_esc(c["snippet"])}</div>'
-        f'<span class="pc-src" title="{_esc(c["source"])} › {_esc(c["heading"])}">📚 {_esc(c["source"])} › '
-        f'{_esc(c["heading"])}</span>'
-        f'<div class="pc-score" title="similarity {c["score"]}"><span style="width:{max(0, min(1, c["score"])) * 100:.0f}%">'
-        f'</span></div></div>' for c in items)
-    html(f'<div class="pc-ctx-grid">{cards}</div>')
+    def card(c):
+        src = (f'<span class="pc-src" title="{_esc(c["source"])} › {_esc(c["heading"])}">📚 {_esc(c["source"])} › '
+               f'{_esc(c["heading"])}</span><div class="pc-score" title="similarity {c["score"]}"><span style="width:'
+               f'{max(0, min(1, c["score"])) * 100:.0f}%"></span></div>') if c.get("source") else ""
+        body = f'<div class="tx">{_esc(c["snippet"])}</div>' if c.get("snippet") else '<div class="tx"></div>'
+        return (f'<div class="pc-ctx"><div class="hd">{c["icon"]} {_esc(c["label"])}</div>'
+                f'<div class="fact" title="{_esc(c.get("cite", ""))}"><span class="now">Today</span>'
+                f'{_esc(c.get("fact", ""))}</div>'
+                f'<div class="q">“{_esc(c["query"])}”</div>{body}{src}</div>')
+    html(f'<div class="pc-ctx-grid">{"".join(card(c) for c in items)}</div>')
+
+
+def freshness_pill(text: str, busy: bool = False):
+    html(f'<div class="pc-fresh{" busy" if busy else ""}"><span class="pc-status {"off" if busy else "on"}"></span>'
+         f'{_esc(text)}</div>')
 
 
 def file_bars(files: dict):

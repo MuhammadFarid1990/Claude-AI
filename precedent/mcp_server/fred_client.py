@@ -15,6 +15,7 @@ backoff.
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
 import sys
 import threading
@@ -111,6 +112,10 @@ class FredClient:
 
     def __init__(self, db_path=None, transport: Transport | None = None, sleep=time.sleep):
         self.conn = connect(db_path)
+        if transport is None and os.getenv("PRECEDENT_FAKE_FRED") == "1":  # offline test mode only
+            from tests.fake_fred import fake_transport
+            transport = fake_transport
+            os.environ.setdefault("FRED_API_KEY", "offline-test-not-a-key")
         self.transport = transport or urllib_transport
         self.sleep = sleep
 

@@ -6,6 +6,8 @@ network at load. Ask Prism opens a pop-up that uses ContextFabric live.
 """
 from __future__ import annotations
 
+import time
+
 import streamlit as st
 
 from agent.prism_quick import RANGES
@@ -26,6 +28,34 @@ def _snapshot(version_hint: int):
 @st.cache_data(show_spinner=False, ttl=24 * 3600)
 def _rag():
     return dd.rag_bundle()
+
+
+@st.cache_data(show_spinner=False, max_entries=8)
+def _context(version: float, _snap):
+    return dd.reading_context(_snap)
+
+
+@st.cache_resource
+def _refresher() -> dict:
+    """Process-wide state of the background daily refresh."""
+    return {"thread": None, "result": None, "started": 0.0}
+
+
+def _start_refresh():
+    import threading
+    state = _refresher()
+    if state["thread"] is not None and state["thread"].is_alive():
+        return
+
+    def work():
+        try:
+            state["result"] = dd.refresh_snapshot()
+        except BaseException as e:  # never let a refresh crash the app (FredKeyMissing is a SystemExit)
+            state["result"] = {"error": str(e)}
+
+    state["started"] = time.time()
+    state["thread"] = threading.Thread(target=work, daemon=True)
+    state["thread"].start()
 
 
 @st.cache_data(show_spinner=False, max_entries=32)
@@ -67,6 +97,24 @@ if not snap.series:
         st.success(f"Loaded {res['refreshed']} series.")
         st.rerun()
     st.stop()
+
+# ---------------- daily refresh in the background ----------------
+_state = _refresher()
+if dd.needs_refresh(snap) and (_state["thread"] is None or not _state["thread"].is_alive()) \
+        and time.time() - _state["started"] > 600:
+    _start_refresh()
+_busy = _state["thread"] is not None and _state["thread"].is_alive()
+if _busy:
+    @st.fragment(run_every="4s")
+    def _watch_refresh():
+        if _state["thread"] is not None and not _state["thread"].is_alive():
+            st.cache_data.clear()
+            st.rerun()
+        theme.freshness_pill(f"Data from {dd.ago(snap.version)} · fetching today's values from FRED in the "
+                             "background…", busy=True)
+    _watch_refresh()
+else:
+    theme.freshness_pill(f"Data updated {dd.ago(snap.version)} · refreshes automatically when older than a day")
 
 # ---------------- the three layers ----------------
 models = common.ollama_models()
@@ -124,12 +172,15 @@ def range_section():
 range_section()
 
 # ---------------- context (RAG) ----------------
-theme.label_row("What the notes say about today", ["rag"])
-if rag["error"]:
-    st.warning(f"{N['rag']} retrieval is offline (start Ollama), so context notes are hidden. Chart shading is "
-               "read from the notes directly.")
-else:
-    theme.context_cards(rag["context"])
+theme.label_row("What the notes say about today's readings", ["rag"])
+ctx, ctx_err = _context(snap.version, snap)
+if ctx_err:
+    st.warning(f"{N['rag']} retrieval is offline (start Ollama): today's readings are shown without notes, and "
+               "chart shading is read from the notes directly.")
+theme.context_cards(ctx)
+theme.html('<div class="pc-asof">Each card reads today\'s value from the local data, turns it into a question, '
+           'and retrieves the closest passage from the notes. When the data changes, so do the question and the '
+           'passage. Hover the white line for its FRED citation.</div>')
 
 
 # ---------------- knowledge base + answers ----------------
