@@ -91,3 +91,21 @@ def label_line_ends(ax, max_lines: int = 4):
                 markeredgewidth=1.5, label="_end")
         ax.annotate(f" {ln.get_label()}", xy=(e["x"], e["label_y"]), xytext=(6, 0), textcoords="offset points",
                     va="center", ha="left", fontsize=9, color=TEXT, annotation_clip=False)
+
+
+def shade_history(ax, history: dict, start, end, recessions=True, hikes=True):
+    """Shade knowledge-base windows that overlap the chart's x-range; returns legend handles."""
+    import pandas as pd
+    from matplotlib.patches import Patch
+    handles = []
+    if recessions and any(pd.Timestamp(b) >= start and pd.Timestamp(a) <= end for a, b in history.get("recessions", [])):
+        for a, b in history["recessions"]:
+            if pd.Timestamp(b) >= start and pd.Timestamp(a) <= end:
+                ax.axvspan(pd.Timestamp(a), pd.Timestamp(b), color="#ffffff", alpha=0.07, linewidth=0, zorder=0)
+        handles.append(Patch(facecolor="#ffffff", alpha=0.18, label="NBER recession"))
+    if hikes and any(pd.Timestamp(b) >= start and pd.Timestamp(a) <= end for a, b, _ in history.get("hikes", [])):
+        for a, b, _ in history["hikes"]:
+            if pd.Timestamp(b) >= start and pd.Timestamp(a) <= end:
+                ax.axvspan(pd.Timestamp(a), pd.Timestamp(b), color="#a855f7", alpha=0.10, linewidth=0, zorder=0)
+        handles.append(Patch(facecolor="#a855f7", alpha=0.35, label="Fed hiking cycle"))
+    return handles

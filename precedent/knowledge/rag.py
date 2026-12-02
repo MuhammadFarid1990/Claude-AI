@@ -68,11 +68,36 @@ def split_passages(path: Path) -> list[dict]:
     return out
 
 
+GLOSSARY_FILE = "series_glossary.md"
+ENTRY_RE = re.compile(r"^- ([A-Z0-9_]+(?: and [A-Z0-9_]+)*):\s*(.*)$")
+
+
+def glossary_entries(path: Path) -> list[dict]:
+    """One entry per FRED series in the glossary ("- UNRATE: ..." plus indented continuation lines)."""
+    out, cur = [], None
+    for line in path.read_text(encoding="utf-8").splitlines():
+        m = ENTRY_RE.match(line)
+        if m:
+            cur = {"ids": m.group(1).split(" and "), "text": m.group(2).strip()}
+            out.append(cur)
+        elif cur and line.startswith("  ") and line.strip():
+            cur["text"] += " " + line.strip()
+        elif not line.strip() or line.startswith(("#", "-", "<")):
+            cur = None
+    entries = []
+    for e in out:
+        for sid in e["ids"]:
+            entries.append({"id": sid, "text": f"{sid}: {e['text']}"})
+    return entries
+
+
 def _connect(db_path=None) -> sqlite3.Connection:
     conn = sqlite3.connect(db_path or config.DB_PATH, timeout=30, check_same_thread=False)
     conn.execute("""CREATE TABLE IF NOT EXISTS kb_passages (
         id INTEGER PRIMARY KEY, source TEXT, heading TEXT, text TEXT,
         vector BLOB, model TEXT, corpus_hash TEXT)""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS kb_series (
+        id TEXT, text TEXT, vector BLOB, corpus_hash TEXT)""")
     return conn
 
 
@@ -95,16 +120,27 @@ class Knowledge:
         self._vecs = None
 
     def is_current(self) -> bool:
+        ch = corpus_hash(self.corpus_dir)
         row = self.conn.execute("SELECT corpus_hash FROM kb_passages LIMIT 1").fetchone()
-        return bool(row) and row[0] == corpus_hash(self.corpus_dir)
+        srow = self.conn.execute("SELECT corpus_hash FROM kb_series LIMIT 1").fetchone()
+        has_glossary = (self.corpus_dir / GLOSSARY_FILE).exists()
+        return bool(row) and row[0] == ch and (not has_glossary or (bool(srow) and srow[0] == ch))
 
     def build(self, force: bool = False) -> int:
         if self.is_current() and not force:
             return self.conn.execute("SELECT COUNT(*) FROM kb_passages").fetchone()[0]
         passages = [p for f in sorted(self.corpus_dir.glob("*.md")) for p in split_passages(f)]
-        vecs = self.embed([DOC_PREFIX + p["text"] for p in passages])
+        gl = self.corpus_dir / GLOSSARY_FILE
+        entries = glossary_entries(gl) if gl.exists() else []
+        vecs = self.embed([DOC_PREFIX + p["text"] for p in passages] + [DOC_PREFIX + e["text"] for e in entries])
+        svecs, vecs = vecs[len(passages):], vecs[:len(passages)]
         ch = corpus_hash(self.corpus_dir)
         with self.conn:
+            self.conn.execute("DELETE FROM kb_series")
+            for e, v in zip(entries, svecs):
+                a = np.asarray(v, dtype=np.float32)
+                a /= np.linalg.norm(a) or 1.0
+                self.conn.execute("INSERT INTO kb_series VALUES (?,?,?,?)", (e["id"], e["text"], a.tobytes(), ch))
             self.conn.execute("DELETE FROM kb_passages")
             for p, v in zip(passages, vecs):
                 a = np.asarray(v, dtype=np.float32)
@@ -113,6 +149,7 @@ class Knowledge:
                     "INSERT INTO kb_passages (source, heading, text, vector, model, corpus_hash) VALUES (?,?,?,?,?,?)",
                     (p["source"], p["heading"], p["text"], a.tobytes(), config.OLLAMA_EMBED_MODEL, ch))
         self._vecs = None
+        self._svecs = None
         return len(passages)
 
     def _load(self):
@@ -132,6 +169,21 @@ class Knowledge:
         indexed = self.conn.execute("SELECT COUNT(*) FROM kb_passages").fetchone()[0]
         return {"files": files, "passages": sum(files.values()), "indexed": indexed,
                 "current": self.is_current(), "model": config.OLLAMA_EMBED_MODEL}
+
+    def find_series(self, question: str, k: int = 3) -> list[dict]:
+        """Rank glossary series for a question: [{id, text, score}], best first."""
+        if not self.is_current():
+            self.build()
+        if getattr(self, "_svecs", None) is None:
+            rows = self.conn.execute("SELECT id, text, vector FROM kb_series ORDER BY rowid").fetchall()
+            self._smeta = [{"id": r[0], "text": r[1]} for r in rows]
+            self._svecs = np.stack([np.frombuffer(r[2], dtype=np.float32) for r in rows]) if rows else None
+        if self._svecs is None:
+            return []
+        q = np.asarray(self.embed([QUERY_PREFIX + question])[0], dtype=np.float32)
+        q /= np.linalg.norm(q) or 1.0
+        scores = self._svecs @ q
+        return [{**self._smeta[i], "score": round(float(scores[i]), 3)} for i in np.argsort(-scores)[:k]]
 
     def recall(self, question: str, k: int = TOP_K) -> list[dict]:
         if not self.is_current():

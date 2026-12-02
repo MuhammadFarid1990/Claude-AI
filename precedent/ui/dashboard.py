@@ -1,29 +1,49 @@
-"""Dashboard page: the US economy at a glance, with all three layers visible.
+"""Economic Optical: the dashboard.
 
-- MCP layer: indicator cards and charts, pulled from FRED through the MCP tools.
-- RAG layer: context notes per indicator, recession and hiking-cycle shading on
-  the charts, and an "Ask the notes" search, all retrieved from the local
-  knowledge base with nomic-embed-text.
-- Agent layer: "Ask Precedent" and the recent verified answers.
-No reasoning-model call happens on this page.
+Opens from local data only (fast): the data snapshot stored on this machine and
+Knowledge-Grounded Generation over the notes. No ContextFabric (MCP) calls and no
+network at load. Ask Prism opens a pop-up that uses ContextFabric live.
 """
 from __future__ import annotations
 
-import time
-
 import streamlit as st
 
+from agent.prism_quick import RANGES
 from agent.runner import MAX_STEPS
 from ui import common, dashboard_data as dd, theme
+from ui.prism import ask_prism
 
 theme.inject()
 model, _ = common.sidebar_setup()
 N = theme.LAYER_NAMES
 
 
-@st.cache_data(ttl=3600, show_spinner=False)
-def _load(hour_bucket: int):
-    return dd.load()
+@st.cache_data(show_spinner=False)
+def _snapshot(version_hint: int):
+    return dd.snapshot()
+
+
+@st.cache_data(show_spinner=False, ttl=24 * 3600)
+def _rag():
+    return dd.rag_bundle()
+
+
+@st.cache_data(show_spinner=False, max_entries=32)
+def _charts(rng: str, version: float, _snap, _history):
+    return dd.range_charts(_snap, rng, _history)
+
+
+def _snap_version() -> int:
+    """Cheap check of the snapshot's age, so the cache refreshes when the collector updates data."""
+    import sqlite3
+
+    import config
+    try:
+        with sqlite3.connect(config.DB_PATH, timeout=5) as c:
+            v = c.execute("SELECT MAX(fetched_at) FROM fred_cache WHERE endpoint='series/observations'").fetchone()[0]
+        return int(v or 0)
+    except sqlite3.Error:
+        return 0
 
 
 # ---------------- header ----------------
@@ -32,112 +52,137 @@ with top_l:
     theme.html('<div class="pc-dash-title">Economic Optical</div>')
 with top_r:
     if st.button("✦ Ask Prism", type="primary", width="stretch", key="ask_ai"):
-        st.switch_page("ui/chat.py")
+        ask_prism(st.session_state.get("range", dd.DEFAULT_RANGE))
 
-with st.spinner(f"Pulling FRED data through {N['mcp']} and retrieving context with {N['rag']}…"):
-    data = _load(int(time.time() // 3600))
+snap = _snapshot(_snap_version())
+rag = _rag()
 
-if data.error:
-    st.error(data.error)
+if not snap.series:
+    st.info("No local data yet. Load the dashboard's series once (about 10 seconds, needs your FRED key); after "
+            "that the dashboard opens instantly from your machine.")
+    if st.button("↻ Load data snapshot", type="primary"):
+        with st.spinner("Fetching from FRED…"):
+            res = dd.refresh_snapshot()
+        st.cache_data.clear()
+        st.success(f"Loaded {res['refreshed']} series.")
+        st.rerun()
     st.stop()
 
-# ---------------- the three layers, live ----------------
-act = dd.data_activity()
-calls = act["calls"]
-total = sum(calls.values())
-hit_rate = (calls.get("cache", 0) + calls.get("stale-cache", 0)) / total if total else 0.0
-kb = data.kb
+# ---------------- the three layers ----------------
 models = common.ollama_models()
 agent_on = models is not None and any(m == model or m.startswith(model + ":") for m in models)
+kb = rag["kb"]
 theme.layer_strip([
-    ("mcp", "🔌", N["mcp"], f"MCP data layer · 5 FRED tools · {act['series']} series cached · {hit_rate:.0%} served "
-                                    f"from cache (24h)", True),
     ("rag", "📚", N["rag"],
-     (f"RAG layer · {kb.get('passages', 0)} passages from {len(kb.get('files', {}))} notes · {kb.get('model', '')}"
-      if not data.rag_error else "offline: start Ollama to enable retrieval"), not data.rag_error),
-    ("agent", "✦", N["agent"], f"Agent layer · {model} · step cap {MAX_STEPS} · every answer verified"
-                                   + ("" if agent_on else " · model not reachable"), agent_on),
+     f"RAG layer · powers this page · {len(snap.series)} series stored locally (updated "
+     f"{dd.ago(snap.version)}) · {kb.get('passages', 0)} note passages", rag["error"] is None),
+    ("mcp", "🔌", N["mcp"], "MCP data layer · live FRED pulls for Ask Prism · 5 tools", True),
+    ("agent", "✦", N["agent"], f"Agent layer · step cap {MAX_STEPS} · every answer verified"
+                                + ("" if agent_on else " · model not reachable"), agent_on),
 ])
 
-# ---------------- indicators (MCP) ----------------
-theme.label_row("Indicators", ["mcp"])
-theme.kpi_cards(data.kpis)
-theme.html(f'<div class="pc-asof">Latest observation {data.as_of} · hover a card for its FRED citation · '
-           f'refreshed hourly</div>')
+
+# ---------------- range + indicators + charts (re-run alone when the range changes) ----------------
+@st.fragment
+def range_section():
+    theme.html('<div style="height:.9rem"></div>')
+    c1, c2 = st.columns([5, 1.2], vertical_alignment="center")
+    with c1:
+        rng = st.segmented_control("Range", list(RANGES), default=dd.DEFAULT_RANGE, key="range",
+                                   label_visibility="collapsed") or dd.DEFAULT_RANGE
+    with c2:
+        if st.button("↻ Refresh snapshot", key="refresh", width="stretch",
+                     help="Fetch the latest values for these six series from FRED (needs network)"):
+            with st.spinner("Refreshing from FRED…"):
+                dd.refresh_snapshot()
+            st.cache_data.clear()
+            st.rerun()
+
+    theme.label_row("Indicators", ["rag"])
+    theme.kpi_cards(dd.range_kpis(snap, rng))
+    theme.html(f'<div class="pc-asof">Changes over the selected range · data stored locally, updated '
+               f'{dd.ago(snap.version)} · hover a card for its FRED citation</div>')
+
+    theme.label_row("Charts", ["rag"])
+    paths, notes = _charts(rng, snap.version, snap, rag["history"])
+    shade_src = ", ".join(rag["history"].get("sources", [])) or "the notes"
+    panels = [("labor", "Labor market", "Unemployment rate · recessions and hiking cycles shaded from " + shade_src),
+              ("inflation", "Core inflation", "Core CPI vs core PCE, 12-month % change"),
+              ("payrolls", "Payroll gains", "Monthly change in nonfarm payrolls · recessions shaded"),
+              ("curve", "Yield curve", "10y minus 2y Treasury · pink when inverted · recessions shaded")]
+    for row in (panels[:2], panels[2:]):
+        cols = st.columns(2, gap="medium")
+        for col, (key, title, sub) in zip(cols, row):
+            with col, st.container(border=True, key=f"panel_{key}"):
+                theme.panel_head(title, sub + (f" · {notes[key]}" if key in notes else ""))
+                if key in paths:
+                    st.image(paths[key], width="stretch")
+                else:
+                    st.caption("Not in the local snapshot yet. Use ↻ Refresh snapshot.")
+
+
+range_section()
 
 # ---------------- context (RAG) ----------------
 theme.label_row("What the notes say about today", ["rag"])
-if data.rag_error:
-    st.warning(f"{N['rag']} is offline, so context notes and chart shading are hidden. "
-               f"Start Ollama and pull nomic-embed-text. ({data.rag_error[:160]})")
+if rag["error"]:
+    st.warning(f"{N['rag']} retrieval is offline (start Ollama), so context notes are hidden. Chart shading is "
+               "read from the notes directly.")
 else:
-    theme.context_cards(data.context)
-    theme.html('<div class="pc-asof">For each indicator, the dashboard asks the knowledge base the question in '
-               'quotes and shows the closest passage, with its source note and similarity.</div>')
+    theme.context_cards(rag["context"])
 
-# ---------------- charts (MCP, shading from RAG) ----------------
-theme.label_row("Charts", ["mcp", "rag"] if data.history else ["mcp"])
-shade_src = ", ".join(data.history.get("sources", []))
-panels = [("labor", "Labor market", "Unemployment rate, last 10 years"
-           + (f" · shading retrieved from {shade_src}" if shade_src else ""), ["mcp", "rag"] if shade_src else ["mcp"]),
-          ("inflation", "Core inflation", "Core CPI vs core PCE, 12-month % change", ["mcp"]),
-          ("payrolls", "Payroll gains", "Monthly change in nonfarm payrolls, last 24 months", ["mcp"]),
-          ("curve", "Yield curve", "10y minus 2y Treasury, monthly average; pink when inverted"
-           + (" · recessions from nber_recessions.md" if shade_src else ""), ["mcp", "rag"] if shade_src else ["mcp"])]
-for row in (panels[:2], panels[2:]):
-    cols = st.columns(2, gap="medium")
-    for col, (key, title, sub, layers) in zip(cols, row):
-        with col, st.container(border=True, key=f"panel_{key}"):
-            theme.panel_head(title, sub, layers)
-            if key in data.charts:
-                st.image(data.charts[key], width="stretch")
-            else:
-                st.caption("Not available.")
 
-# ---------------- knowledge base + agent + activity ----------------
-theme.label_row("Knowledge, answers and data", ["rag", "agent", "mcp"])
+# ---------------- knowledge base + answers ----------------
+@st.fragment
+def knowledge_panel():
+    with st.container(border=True, key="panel_kb"):
+        theme.panel_head("Knowledge base", f"Notes indexed with {kb.get('model', 'nomic-embed-text')} · "
+                         "ask a question to see what retrieval finds", ["rag"])
+        if kb.get("files"):
+            theme.file_bars(kb["files"])
+        with st.container(key="asknotes"):
+            with st.form("ask_notes", clear_on_submit=False, border=False):
+                c1, c2 = st.columns([3, 1.1], vertical_alignment="center")
+                q = c1.text_input("Ask the notes", placeholder="e.g. When did the 2015 hiking cycle start?",
+                                  label_visibility="collapsed")
+                go = c2.form_submit_button("✦ Search", type="primary", width="stretch")
+        if go and q.strip():
+            try:
+                from knowledge.rag import Knowledge
+                hits = Knowledge().recall(q.strip())
+                st.session_state.note_hits = (q.strip(), [{**h, "snippet": dd.snippet(h["text"], 320)} for h in hits])
+            except Exception as e:
+                st.session_state.note_hits = None
+                st.error(f"{N['rag']} is offline: {e}")
+        if st.session_state.get("note_hits"):
+            asked, hits = st.session_state.note_hits
+            theme.html(f'<div class="pc-asof" style="margin:.8rem 0 0">Top {len(hits)} passages for '
+                       f'“{theme._esc(asked)}” · retrieval only, no model</div>')
+            theme.passage_cards(hits)
+
+
+theme.label_row("Knowledge and answers", ["rag", "agent"])
 left, right = st.columns([1.15, 1], gap="medium")
-with left, st.container(border=True, key="panel_kb"):
-    theme.panel_head("Knowledge base", f"Markdown notes indexed with {kb.get('model', 'nomic-embed-text')} · "
-                     f"{'index up to date' if kb.get('current') else 'index rebuilds on next search'}", ["rag"])
-    if kb.get("files"):
-        theme.file_bars(kb["files"])
-    with st.container(key="asknotes"):
-        with st.form("ask_notes", clear_on_submit=False, border=False):
-            c1, c2 = st.columns([3, 1.1], vertical_alignment="center")
-            q = c1.text_input("Ask the notes", placeholder="e.g. When did the 2015 hiking cycle start?",
-                              label_visibility="collapsed")
-            go = c2.form_submit_button("✦ Search", type="primary", width="stretch")
-    if go and q.strip():
-        try:
-            from knowledge.rag import Knowledge
-            hits = Knowledge().recall(q.strip())
-            st.session_state.note_hits = (q.strip(), [{**h, "snippet": dd.snippet(h["text"], 320)} for h in hits])
-        except Exception as e:
-            st.session_state.note_hits = None
-            st.error(f"{N['rag']} is offline: {e}")
-    if st.session_state.get("note_hits"):
-        asked, hits = st.session_state.note_hits
-        theme.html(f'<div class="pc-asof" style="margin:.8rem 0 0">Top {len(hits)} passages for “{theme._esc(asked)}” '
-                   f'· retrieval only, no model</div>')
-        theme.passage_cards(hits)
-
+with left:
+    knowledge_panel()
 with right:
     with st.container(border=True, key="panel_recent"):
         theme.panel_head("Recent answers", "Verified answers from Prism, stored locally", ["agent"])
         qs = dd.recent_questions()
         if not qs:
-            st.caption("No questions yet. Use Ask Prism, Analyze or Chat.")
+            st.caption("No questions yet. Use ✦ Ask Prism, Analyze or Chat.")
         theme.list_rows([("✓" if q_["passed"] else "!", q_["question"], f"{q_['steps']} steps · {q_['model']}",
                           dd.ago(q_["created"]), "good" if q_["passed"] else "bad") for q_ in qs])
     with st.container(border=True, key="panel_activity"):
+        act = dd.data_activity()
+        calls = act["calls"]
+        total = sum(calls.values())
+        hit = (calls.get("cache", 0) + calls.get("stale-cache", 0)) / total if total else 0.0
         theme.panel_head("Data activity", f"FRED calls through {N['mcp']} in the last 24 hours", ["mcp"])
         theme.progress_rows([
-            ("🗄️", "Served from cache", f"{calls.get('cache', 0)} of {total} calls", hit_rate),
+            ("🗄️", "Served from cache", f"{calls.get('cache', 0)} of {total} calls", hit),
             ("🌐", "Fetched from FRED", f"{calls.get('network', 0)} calls",
              (calls.get("network", 0) / total) if total else 0),
         ])
-        theme.list_rows([("📦", f"{act['series']} series cached locally", "full history, refreshed by the collector",
+        theme.list_rows([("📦", f"{act['series']} series stored locally", "refreshed by the collector or ↻ Refresh",
                           dd.ago(act["last"]), "neutral")])
-if data.notes:
-    st.caption(" · ".join(data.notes))

@@ -158,25 +158,31 @@ streamlit run app.py                            # 4. UI at http://localhost:8501
 
 The UI has three pages:
 
-- **Economic Optical** (the dashboard, start page): the US economy at a glance,
-  with all three layers visible and tagged ContextFabric, Knowledge-Grounded
-  Generation or Prism. No reasoning-model call
-  happens on this page; it refreshes hourly.
-  - A live status strip for the MCP, RAG and agent layers.
-  - **MCP:** five indicator cards (unemployment, payroll change, core PCE
-    inflation, the Fed funds rate, the 10y–2y spread), each with its change and
-    a FRED citation on hover; charts for the labor market, core inflation,
-    payroll gains and the yield curve; and FRED cache activity.
-  - **RAG:** "What the notes say about today" asks the knowledge base one
-    question per indicator and shows the closest passage with its source note
-    and similarity. Recession and hiking-cycle shading on the charts comes from
-    dates retrieved from `nber_recessions.md` and `fed_hiking_cycles.md`. The
-    Knowledge base panel lists the notes and has an "Ask the notes" search that
-    returns the top three passages (retrieval only).
-  - **Agent:** "Ask Prism" opens the chat, and Recent answers lists the
-    agent's verified answers.
-  - If Ollama is down, the RAG panels say so and the rest still works.
-
+- **Economic Optical** (the dashboard, start page) opens fast because it uses
+  only local data, never the network:
+  - Numbers come from the **local data snapshot**: the FRED responses that the
+    passive collector (or an earlier ContextFabric call) stored in SQLite.
+    **↻ Refresh snapshot** fetches the six dashboard series again; the
+    collector can also do this on a schedule.
+  - A range bar (**1D · 1W · 1M · 6M · 1Y · 5Y · 10Y · 20Y**) updates the
+    indicator cards (change over the range, cited) and the four charts. Monthly
+    series on short ranges compare with the prior release and show the last six
+    releases, and say so.
+  - **Knowledge-Grounded Generation** supplies the recession and hiking-cycle
+    shading, the "What the notes say about today" context cards, and the
+    Knowledge base panel with "Ask the notes".
+  - In the app this page is presented as the Knowledge-Grounded Generation
+    layer. Strictly, retrieval covers the notes; the numbers come from the
+    locally stored FRED snapshot.
+- **✦ Ask Prism** opens a pop-up, and only this path calls ContextFabric live:
+  - **Dashboard tab, in seconds:** Knowledge-Grounded Generation picks the
+    series (glossary index plus a small topic map) and the event dates
+    (hiking cycles, recessions) from the notes; ContextFabric pulls the data
+    (`get_observations` or `event_window`); cited cards, a chart and the
+    relevant notes appear. "How Prism got this" lists each step and its timing.
+  - **Analysis tab, on demand:** Prism's full agent run writes the short,
+    verified answer (10-20 minutes on a laptop CPU). Answers already in the
+    cache show instantly.
 - **Analyze**: one question (or one of four presets) in, a chart, the FRED
   series used, the verification result and a cited explanation out, with each
   agent step in a collapsible section.

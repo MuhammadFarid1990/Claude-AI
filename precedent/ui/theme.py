@@ -316,6 +316,25 @@ button[data-testid="stBaseButton-primaryFormSubmit"]:hover {
 .st-key-asknotes [data-testid="stForm"] { border: none; padding: 0; }
 .st-key-asknotes input { border-radius: 999px !important; padding-left: 1.1rem !important; }
 .st-key-asknotes button { padding: .55rem .9rem !important; min-height: 2.7rem !important; }
+
+/* ---------- Ask Prism pop-up ---------- */
+[data-testid="stDialog"] {
+  background: linear-gradient(180deg, rgba(22,16,42,.98), rgba(10,8,20,.98)) !important;
+  border: 1px solid rgba(168,85,247,.35) !important; border-radius: 26px !important;
+  box-shadow: 0 0 60px rgba(124,58,237,.35), 0 30px 80px rgba(0,0,0,.6) !important;
+}
+.pc-trace { display: flex; align-items: center; gap: .45rem; flex-wrap: wrap; margin: .2rem 0 .4rem; }
+.pc-arrow { color: var(--muted); font-size: .85rem; }
+.pc-took { margin-left: auto; color: var(--muted); font-size: .78rem; }
+.st-key-prism_ask input { border-radius: 999px !important; padding-left: 1.1rem !important; font-size: 1rem !important; }
+.st-key-prism_ask button { padding: .55rem .9rem !important; }
+[data-testid="stSegmentedControl"] button, [data-testid="stButtonGroup"] button {
+  border-radius: 999px !important; min-height: 2.3rem; padding: .3rem 1rem;
+}
+[data-testid="stButtonGroup"] button[aria-checked="true"], [data-testid="stButtonGroup"] button[kind*="Active"] {
+  background: linear-gradient(90deg, #3d6bff, #a855f7, #ff5f9e) !important; color: #fff !important; border: none !important;
+  box-shadow: 0 0 16px rgba(214,61,255,.45);
+}
 </style>
 """
 
