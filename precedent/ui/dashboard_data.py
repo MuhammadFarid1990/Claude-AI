@@ -350,7 +350,8 @@ def readings(snap: Snapshot) -> list[dict]:
         else:
             q = "Real policy rate near common neutral-rate estimates, and why r-star is uncertain"
         out.append({"key": "fedfunds", "label": "Fed funds rate", "icon": "🏛️", "tone": "warn" if real > 1.0 or real < 0 else "info",
-                    "fact": f"{ff.iloc[-1]:.2f}%; minus core PCE inflation that is a real rate of about {real:.1f}%",
+                    "fact": f"{ff.iloc[-1]:.2f}%; minus core PCE inflation that is a real rate of about "
+                            f"{0.0 if abs(real) < 0.05 else real:.1f}%",
                     "query": q, "cite": f"[FEDFUNDS, Percent, as of {ff.index[-1].date()}]"})
     if "T10Y2Y" in S:
         s = S["T10Y2Y"]

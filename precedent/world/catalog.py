@@ -233,6 +233,17 @@ def load(country: Country, mcp_env: dict | None = None, progress=None) -> Countr
     return out
 
 
+def refresh(country: Country) -> dict:
+    """Network: fetch this country's series again from FRED (the passive collector's client)."""
+    from mcp_server.fred_client import FredClient, FredError
+    from passive.collect import collect_once
+    ids = [i["series_id"] for i in stored(country.iso3).values() if i["series_id"]]
+    try:
+        return collect_once(FredClient(), ids)
+    except FredError as e:
+        return {"refreshed": 0, "failed": {"all": str(e)}}
+
+
 def stale(info: dict) -> bool:
     return bool(info.get("series_id")) and not _fresh(info)
 

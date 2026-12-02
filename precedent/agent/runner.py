@@ -76,8 +76,24 @@ def cached_answer(task: str, model: str) -> RunOutput | None:
     out = RunOutput(**json.loads(row[1]))
     if out.chart and not Path(out.chart).exists():
         return None
+    if _data_newer_than(row[0], [s["id"] for s in out.series]):
+        return None  # FRED data behind this answer has been refreshed since: answer again
     out.from_answer_cache = True
     return out
+
+
+def _data_newer_than(created: float, series_ids: list[str]) -> bool:
+    """True if any of these series' observations were fetched from FRED after `created`."""
+    if not series_ids:
+        return False
+    sigs = [f"series/observations?series_id={s}" for s in series_ids]
+    try:
+        with sqlite3.connect(config.DB_PATH, timeout=10) as c:
+            row = c.execute(f"SELECT MAX(fetched_at) FROM fred_cache WHERE signature IN ({','.join('?' * len(sigs))})",
+                            sigs).fetchone()
+    except sqlite3.Error:
+        return False
+    return bool(row and row[0] and row[0] > created)
 
 
 def store_answer(out: RunOutput):

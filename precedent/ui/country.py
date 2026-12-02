@@ -34,12 +34,17 @@ else:
 found = sum(1 for k in ("unemp", "growth", "infl", "short", "long") if data.catalog.get(k, {}).get("series_id"))
 
 with st.container(key="hdr"):
-    c_t, c_r, c_w = st.columns([2.6, 4.1, 1.2], vertical_alignment="center")
+    c_t, c_r, c_f, c_w = st.columns([2.6, 4.1, .55, 1.2], vertical_alignment="center")
     with c_t:
         theme.html(f'<div class="lx-title">{catalog.flag(country.iso2)} {country.name}</div>'
                    f'<div class="lx-sub">latest <b>{views.latest_summary(data)}</b> · {found} of 5 indicators on FRED</div>')
     with c_r:
         rng = common.range_pills(f"range_{iso3}", list(RANGES), "5Y")
+    with c_f:
+        if st.button("↻", key=f"refresh_{iso3}", help=f"Fetch the latest values for {country.name} from FRED"):
+            with st.spinner("Refreshing from FRED…"):
+                catalog.refresh(country)
+            st.rerun()
     with c_w:
         st.page_link("ui/world.py", label="World map", icon="🌐", width="stretch")
 

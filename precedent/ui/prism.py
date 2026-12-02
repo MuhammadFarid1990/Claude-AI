@@ -79,6 +79,15 @@ def _render_analysis(question: str):
         common.render_steps(out.steps)
 
 
+def _data_version() -> float:
+    import sqlite3
+    try:
+        with sqlite3.connect(config.DB_PATH, timeout=5) as c:
+            return c.execute("SELECT MAX(fetched_at) FROM fred_cache").fetchone()[0] or 0.0
+    except sqlite3.Error:
+        return 0.0
+
+
 def _pick(question: str):
     st.session_state.prism_q = question
     st.session_state.prism_input = question
@@ -104,7 +113,7 @@ def ask_prism(default_range: str = "5Y"):
     if not question:
         return
     cache = st.session_state.setdefault("prism_results", {})
-    key = (question, default_range)
+    key = (question, default_range, _data_version())  # a data refresh invalidates earlier results
     if key not in cache:
         with st.spinner(f"{theme.LAYER_NAMES['rag']} is finding the series, {theme.LAYER_NAMES['mcp']} is "
                         "pulling the data…"):

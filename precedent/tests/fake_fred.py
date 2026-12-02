@@ -7,6 +7,7 @@ can be tested without a key or network.
 from __future__ import annotations
 
 import json
+import os
 import urllib.parse
 
 import numpy as np
@@ -97,5 +98,9 @@ def fake_transport(url: str):
         s = series_values(sid)
         obs = [{"date": str(d.date()), "value": f"{v}"} for d, v in s.items()]
         obs[5]["value"] = "."  # FRED's missing-value marker
+        extra = os.getenv("PRECEDENT_FAKE_FRED_EXTRA")  # simulate a new release: {"UNRATE": [["2026-11-01", 6.3]]}
+        if extra and os.path.exists(extra):
+            for d, v in json.load(open(extra)).get(sid, []):
+                obs.append({"date": d, "value": f"{v}"})
         return 200, json.dumps({"observations": obs}), {}
     return 404, "{}", {}
