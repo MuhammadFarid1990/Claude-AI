@@ -28,9 +28,8 @@ ASK_CHIPS = [
 ]
 
 theme.inject()
-model = common.sidebar_setup()
+model, use_cache = common.sidebar_setup("Reuse cached answers", "chat_cache")
 with st.sidebar:
-    use_cache = st.checkbox("Reuse cached answers", value=True, key="chat_cache")
     if st.button("✦ New conversation", width="stretch"):
         st.session_state.chat = []
         st.rerun()
@@ -43,7 +42,7 @@ theme.html("""
   <span class="pc-eyebrow"><span class="pc-dot"></span>Chat</span>
   <h1 style="font-size:2.6rem;margin:.8rem 0 .4rem">Talk to the <span class="pc-grad">data.</span></h1>
   <p class="pc-muted" style="max-width:46rem;line-height:1.6">Ask a question and follow up. Every answer runs through
-  the FRED MCP tools and is verified before you see it. Type <b>/chart</b> plus series ids or words
+  ContextFabric and Knowledge-Grounded Generation, and Prism verifies it before you see it. Type <b>/chart</b> plus series ids or words
   (for example <code>/chart UNRATE, FEDFUNDS since 2007</code>) to pull a graph in seconds; add <b>yoy</b> for
   the 12-month percent change.</p>
 </div>""")
@@ -63,7 +62,7 @@ def render_quick(q):
         if q.table is not None:
             st.dataframe(q.table, width="stretch")
         common.render_series(q)
-    st.caption(f"Pulled through the MCP tools in {q.elapsed_s}s · no model used")
+    st.caption(f"Pulled through ContextFabric in {q.elapsed_s}s · no model used")
 
 
 def render_agent(out):
@@ -74,7 +73,7 @@ def render_agent(out):
     st.markdown(out.answer.replace("$", r"\$"))
     common.chart(out, width=720)
     common.run_kpis(out)
-    with st.expander("Details: checks, FRED series and agent steps"):
+    with st.expander("Details: checks, FRED series and Prism steps"):
         common.render_checks(out.verification or {})
         common.render_series(out)
         for s in out.steps:
@@ -95,7 +94,7 @@ if not st.session_state.chat:
         if c.button(label, width="stretch", key=f"g_{cmd}"):
             st.session_state.pending = cmd
             st.rerun()
-    st.markdown("**Or ask the agent**")
+    st.markdown("**Or ask Prism**")
     cols = st.columns(len(ASK_CHIPS))
     for c, (label, q) in zip(cols, ASK_CHIPS):
         if c.button(label, width="stretch", key=f"a_{q}"):
@@ -109,14 +108,14 @@ if prompt:
         st.markdown(prompt)
     with st.chat_message("assistant"):
         if prompt.strip().lower().startswith("/chart"):
-            with st.spinner("Pulling from FRED through MCP…"):
+            with st.spinner("Pulling from FRED through ContextFabric…"):
                 q = quick_chart(prompt)
             render_quick(q)
             st.session_state.chat.append({"question": prompt, "kind": "quick", "out": q})
         else:
             history = [{"question": t["question"], "answer": t["out"].answer, "handles": t["out"].handles}
                        for t in st.session_state.chat if t["kind"] == "agent" and not t["out"].error][-HISTORY_TURNS:]
-            with st.status("Working… a 7B model on CPU can take 10-20 minutes", expanded=True) as status:
+            with st.status("Prism is working… on a laptop CPU this can take 10-20 minutes", expanded=True) as status:
                 def on_step(s):
                     status.write(common.step_label(s))
                 try:

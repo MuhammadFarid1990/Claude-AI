@@ -17,7 +17,8 @@ from agent.runner import MAX_STEPS
 from ui import common, dashboard_data as dd, theme
 
 theme.inject()
-model = common.sidebar_setup()
+model, _ = common.sidebar_setup()
+N = theme.LAYER_NAMES
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
@@ -28,14 +29,12 @@ def _load(hour_bucket: int):
 # ---------------- header ----------------
 top_l, top_r = st.columns([4, 1.3], vertical_alignment="center")
 with top_l:
-    theme.html('<div class="pc-dash-title">Dashboard</div>'
-               '<div class="pc-muted">The US economy at a glance: data through MCP, context through RAG, '
-               'answers from the agent.</div>')
+    theme.html('<div class="pc-dash-title">Economic Optical</div>')
 with top_r:
-    if st.button("✦ Ask Precedent", type="primary", width="stretch", key="ask_ai"):
+    if st.button("✦ Ask Prism", type="primary", width="stretch", key="ask_ai"):
         st.switch_page("ui/chat.py")
 
-with st.spinner("Pulling FRED data through MCP and retrieving context from the knowledge base…"):
+with st.spinner(f"Pulling FRED data through {N['mcp']} and retrieving context with {N['rag']}…"):
     data = _load(int(time.time() // 3600))
 
 if data.error:
@@ -51,12 +50,12 @@ kb = data.kb
 models = common.ollama_models()
 agent_on = models is not None and any(m == model or m.startswith(model + ":") for m in models)
 theme.layer_strip([
-    ("mcp", "🔌", "MCP data layer", f"5 FRED tools · {act['series']} series cached · {hit_rate:.0%} served "
+    ("mcp", "🔌", N["mcp"], f"MCP data layer · 5 FRED tools · {act['series']} series cached · {hit_rate:.0%} served "
                                     f"from cache (24h)", True),
-    ("rag", "📚", "RAG knowledge layer",
-     (f"{kb.get('passages', 0)} passages from {len(kb.get('files', {}))} notes · {kb.get('model', '')}"
+    ("rag", "📚", N["rag"],
+     (f"RAG layer · {kb.get('passages', 0)} passages from {len(kb.get('files', {}))} notes · {kb.get('model', '')}"
       if not data.rag_error else "offline: start Ollama to enable retrieval"), not data.rag_error),
-    ("agent", "✦", "Agent layer", f"{model} · step cap {MAX_STEPS} · every answer verified"
+    ("agent", "✦", N["agent"], f"Agent layer · {model} · step cap {MAX_STEPS} · every answer verified"
                                    + ("" if agent_on else " · model not reachable"), agent_on),
 ])
 
@@ -69,7 +68,7 @@ theme.html(f'<div class="pc-asof">Latest observation {data.as_of} · hover a car
 # ---------------- context (RAG) ----------------
 theme.label_row("What the notes say about today", ["rag"])
 if data.rag_error:
-    st.warning("The RAG layer is offline, so context notes and chart shading are hidden. "
+    st.warning(f"{N['rag']} is offline, so context notes and chart shading are hidden. "
                f"Start Ollama and pull nomic-embed-text. ({data.rag_error[:160]})")
 else:
     theme.context_cards(data.context)
@@ -116,7 +115,7 @@ with left, st.container(border=True, key="panel_kb"):
             st.session_state.note_hits = (q.strip(), [{**h, "snippet": dd.snippet(h["text"], 320)} for h in hits])
         except Exception as e:
             st.session_state.note_hits = None
-            st.error(f"RAG layer offline: {e}")
+            st.error(f"{N['rag']} is offline: {e}")
     if st.session_state.get("note_hits"):
         asked, hits = st.session_state.note_hits
         theme.html(f'<div class="pc-asof" style="margin:.8rem 0 0">Top {len(hits)} passages for “{theme._esc(asked)}” '
@@ -125,14 +124,14 @@ with left, st.container(border=True, key="panel_kb"):
 
 with right:
     with st.container(border=True, key="panel_recent"):
-        theme.panel_head("Recent answers", "Verified answers from the agent, stored locally", ["agent"])
+        theme.panel_head("Recent answers", "Verified answers from Prism, stored locally", ["agent"])
         qs = dd.recent_questions()
         if not qs:
-            st.caption("No questions yet. Use Ask Precedent, Analyze or Chat.")
+            st.caption("No questions yet. Use Ask Prism, Analyze or Chat.")
         theme.list_rows([("✓" if q_["passed"] else "!", q_["question"], f"{q_['steps']} steps · {q_['model']}",
                           dd.ago(q_["created"]), "good" if q_["passed"] else "bad") for q_ in qs])
     with st.container(border=True, key="panel_activity"):
-        theme.panel_head("Data activity", "FRED calls through MCP in the last 24 hours", ["mcp"])
+        theme.panel_head("Data activity", f"FRED calls through {N['mcp']} in the last 24 hours", ["mcp"])
         theme.progress_rows([
             ("🗄️", "Served from cache", f"{calls.get('cache', 0)} of {total} calls", hit_rate),
             ("🌐", "Fetched from FRED", f"{calls.get('network', 0)} calls",

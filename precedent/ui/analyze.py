@@ -14,16 +14,14 @@ PRESETS = [
 ]
 
 theme.inject()
-model = common.sidebar_setup()
-with st.sidebar:
-    use_cache = st.checkbox("Reuse cached answer if available", value=True)
+model, use_cache = common.sidebar_setup("Reuse cached answer if available")
 
 theme.hero(
     "Local macro research agent",
     'Every macro question<br>has a <span class="pc-grad">precedent.</span>',
     "Precedent finds the past episodes that match your question in FRED, lines them up against today, "
     "and shows you what happened next, with every number checked against the source.",
-    ["<b>FRED</b> data over MCP", "<b>qwen2.5-coder</b> on your machine", "Every number <b>verified</b>",
+    ["<b>FRED</b> data via <b>ContextFabric</b>", "<b>Prism</b> on your machine", "Every number <b>verified</b>",
      "<b>$0</b> per question"],
 )
 
@@ -42,7 +40,7 @@ with st.container(key="ask"):
     run = st.button("✦  Run analysis", type="primary", disabled=not question.strip())
 
 if run:
-    with st.status(f"Agent working with {model}. A 7B model on CPU can take 10-20 minutes.",
+    with st.status("Prism is working. On a laptop CPU this can take 10-20 minutes.",
                    expanded=True) as status:
         def on_step(s):
             status.write(common.step_label(s))
@@ -80,15 +78,15 @@ if out is not None:
         common.render_series(out)
         if out.from_answer_cache:
             st.caption(common.run_meta(out))
-    with st.expander(f"Agent steps ({len(out.steps)})  ·  search, retries and checks"):
+    with st.expander(f"Prism steps ({len(out.steps)})  ·  search, retries and checks"):
         common.render_steps(out.steps)
 
 theme.section('How <span class="pc-grad">Precedent</span> works')
 theme.cards([
-    ("🔌", "MCP data layer", "FRED exposed as five MCP tools. Data stays in local handles; the model sees "
+    ("🔌", "ContextFabric", "Our MCP data layer: FRED exposed as five tools. Data stays in local handles; the model sees "
                              "summaries, never raw rows. Every response is cached in SQLite."),
-    ("📚", "Knowledge recall", "A local index of Fed hiking and cutting cycles, NBER recessions and a series "
-                               "glossary tells the agent which past windows to compare."),
-    ("🛡️", "Verified answers", "Before you see it, a separate check confirms chart units, date coverage, and "
+    ("📚", "Knowledge-Grounded Generation", "Our RAG layer: a local index of Fed hiking and cutting cycles, NBER "
+                               "recessions and a series glossary tells Prism which past windows to compare."),
+    ("🛡️", "Prism, verified", "Before you see it, a separate check confirms chart units, date coverage, and "
                                "that every number traces to a FRED observation."),
 ])

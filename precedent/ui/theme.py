@@ -371,7 +371,9 @@ def kpi_cards(kpis):
     html(f'<div class="pc-kpi-grid">{cards}</div>')
 
 
-LAYER_TEXT = {"mcp": "MCP", "rag": "RAG", "agent": "✦ Agent"}
+# Display names of the three layers (code keeps the technical names mcp / rag / agent).
+LAYER_NAMES = {"mcp": "ContextFabric", "rag": "Knowledge-Grounded Generation", "agent": "Prism"}
+LAYER_TEXT = {"mcp": "ContextFabric", "rag": "Knowledge-Grounded Generation", "agent": "✦ Prism"}
 
 
 def layer_badges(layers) -> str:

@@ -18,6 +18,16 @@ hosted inference.
 
 ## Architecture
 
+In the app the three layers have product names:
+
+| Layer | Name in the app | Folder |
+|---|---|---|
+| MCP layer | **ContextFabric** | `mcp_server/` |
+| RAG layer | **Knowledge-Grounded Generation** | `knowledge/` |
+| Agent layer | **Prism** | `agent/` |
+
+The dashboard page is called **Economic Optical**.
+
 ```mermaid
 flowchart LR
     subgraph UI["UI: app.py (Streamlit)"]
@@ -148,8 +158,9 @@ streamlit run app.py                            # 4. UI at http://localhost:8501
 
 The UI has three pages:
 
-- **Dashboard** (the start page): the US economy at a glance, with all three
-  layers visible and tagged `MCP`, `RAG` or `Agent`. No reasoning-model call
+- **Economic Optical** (the dashboard, start page): the US economy at a glance,
+  with all three layers visible and tagged ContextFabric, Knowledge-Grounded
+  Generation or Prism. No reasoning-model call
   happens on this page; it refreshes hourly.
   - A live status strip for the MCP, RAG and agent layers.
   - **MCP:** five indicator cards (unemployment, payroll change, core PCE
@@ -162,7 +173,7 @@ The UI has three pages:
     dates retrieved from `nber_recessions.md` and `fed_hiking_cycles.md`. The
     Knowledge base panel lists the notes and has an "Ask the notes" search that
     returns the top three passages (retrieval only).
-  - **Agent:** "Ask Precedent" opens the chat, and Recent answers lists the
+  - **Agent:** "Ask Prism" opens the chat, and Recent answers lists the
     agent's verified answers.
   - If Ollama is down, the RAG panels say so and the rest still works.
 

@@ -21,27 +21,32 @@ def ollama_models() -> list[str] | None:
         return None
 
 
-def sidebar_setup() -> str:
-    """Setup status in the sidebar; returns the chosen reasoning model."""
+def sidebar_setup(cache_label: str | None = None, cache_key: str = "use_cache") -> tuple[str, bool]:
+    """Collapsed Setup section in the sidebar. Returns (reasoning model from .env, reuse-cache choice)."""
+    from ui.theme import LAYER_NAMES
+    model = config.OLLAMA_MODEL
+    use_cache = True
     with st.sidebar:
-        st.header("Setup")
         key_ok = bool(config.fred_api_key())
-        st.markdown(f"{'✅' if key_ok else '❌'} FRED_API_KEY")
-        if not key_ok:
-            st.caption("Get a free key at https://fredaccount.stlouisfed.org/apikeys and put it in .env. "
-                       "Cached data still works without it.")
         models = ollama_models()
-        if models is None:
-            st.markdown(f"❌ Ollama at `{config.OLLAMA_BASE_URL}`")
-            st.caption("Start Ollama, then: `ollama pull qwen2.5-coder:7b` and `ollama pull nomic-embed-text`.")
-        else:
-            for m in (config.OLLAMA_MODEL, config.OLLAMA_EMBED_MODEL):
-                have = any(x == m or x.startswith(m + ":") for x in models)
-                st.markdown(f"{'✅' if have else '❌'} `{m}`")
-        st.divider()
-        model = st.text_input("Reasoning model", value=config.OLLAMA_MODEL, key="model_name")
-        st.caption(f"Step cap: {MAX_STEPS} (+{MAX_REVISION_STEPS} for one revision after a failed check).")
-    return model
+        have = {m: models is not None and any(x == m or x.startswith(m + ":") for x in models)
+                for m in (config.OLLAMA_MODEL, config.OLLAMA_EMBED_MODEL)}
+        all_ok = key_ok and all(have.values())
+        with st.expander(f"⚙️ Setup {'· all set' if all_ok else '· needs attention'}", expanded=False):
+            st.markdown(f"{'✅' if key_ok else '❌'} FRED API key")
+            if not key_ok:
+                st.caption("Get a free key at https://fredaccount.stlouisfed.org/apikeys and put it in .env. "
+                           "Cached data still works without it.")
+            if models is None:
+                st.markdown(f"❌ Ollama at `{config.OLLAMA_BASE_URL}`")
+                st.caption("Start Ollama, then: `ollama pull qwen2.5-coder:7b` and `ollama pull nomic-embed-text`.")
+            else:
+                st.markdown(f"{'✅' if have[config.OLLAMA_MODEL] else '❌'} {LAYER_NAMES['agent']} model")
+                st.markdown(f"{'✅' if have[config.OLLAMA_EMBED_MODEL] else '❌'} {LAYER_NAMES['rag']} embeddings")
+            st.caption(f"Step cap: {MAX_STEPS} (+{MAX_REVISION_STEPS} for one revision after a failed check).")
+            if cache_label:
+                use_cache = st.checkbox(cache_label, value=True, key=cache_key)
+    return model, use_cache
 
 
 def step_label(s: dict) -> str:
@@ -123,7 +128,7 @@ def run_kpis(out):
     v = out.verification or {}
     theme.kpis([
         ("✓ passed" if v.get("passed") else "✗ failed", "verification"),
-        (str(out.n_steps), "agent steps" + (" · revised" if out.revised else "")),
+        (str(out.n_steps), "Prism steps" + (" · revised" if out.revised else "")),
         (f"{calls.get('cache', 0)}/{calls.get('cache', 0) + calls.get('network', 0)}", "FRED calls from cache"),
         ("cached" if out.from_answer_cache else f"{out.elapsed_s:.0f}s", "answer" if out.from_answer_cache else "run time"),
     ])
