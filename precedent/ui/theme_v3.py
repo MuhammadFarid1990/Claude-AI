@@ -161,6 +161,15 @@ button[data-testid="stBaseButton-primaryFormSubmit"]:hover { transform: translat
 .pc-file .pc-bar { width: 70px !important; }
 .pc-row .pc-bar { width: 90px !important; flex: 0 0 90px; }
 .pc-row .tx .t1 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* sidebar sections: Analysis in orange */
+[data-testid="stNavSectionHeader"] { color: var(--accent) !important; font-size: .72rem !important; font-weight: 800 !important;
+  letter-spacing: .14em !important; text-transform: uppercase; margin-top: .9rem !important; }
+[data-testid="stNavSectionHeader"] span { color: var(--accent) !important; }
+[data-testid="stSidebarNav"] a[href*="precedent-finder"] span, [data-testid="stSidebarNav"] a[href*="cycle-comparison"] span,
+[data-testid="stSidebarNav"] a[href*="recession-signals"] span, [data-testid="stSidebarNav"] a[href*="lead-lag-lab"] span {
+  color: #fb923c !important; }
+[data-testid="stSidebarNav"] a[aria-current="page"] span { color: #fff !important; }
 </style>
 """
 

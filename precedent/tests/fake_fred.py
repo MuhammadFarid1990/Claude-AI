@@ -47,6 +47,8 @@ SERIES = {
                          "2025-01-01", 1.0, 0.8),
     "IR3TIB01DEUM156N": ("Interest Rates: 3-Month or 90-Day Rates and Yields: Interbank Rates: Total for Germany",
                          "Percent", "%", "Monthly", "M", "NSA", "1960-01-01", "2018-06-01", 2.0, 0.05),
+    "USREC": ("NBER based Recession Indicators for the United States from the Period following the Peak through the Trough",
+              "+1 or 0", "+1 or 0", "Monthly", "M", "NSA", "1854-12-01", "2026-10-01", 0, 0),
     "UNRATE_SHORT": ("Unemployment Rate (short synthetic history)", "Percent", "%", "Monthly", "M", "SA",
                      "2010-01-01", "2026-10-01", 5.0, 0.1),
 }
@@ -54,9 +56,19 @@ SERIES = {
 FREQ_RULE = {"M": "MS", "Q": "QS", "D": "D", "A": "YS"}
 
 
+NBER = [("1960-05", "1961-02"), ("1970-01", "1970-11"), ("1973-12", "1975-03"), ("1980-02", "1980-07"),
+        ("1981-08", "1982-11"), ("1990-08", "1991-03"), ("2001-04", "2001-11"), ("2008-01", "2009-06"),
+        ("2020-03", "2020-04")]
+
+
 def series_values(sid: str) -> pd.Series:
     _, _, _, _, f, _, start, end, level, scale = SERIES[sid]
     idx = pd.date_range(start, end, freq=FREQ_RULE[f])
+    if sid == "USREC":
+        s = pd.Series(0.0, index=idx)
+        for a, b in NBER:
+            s[(idx >= a) & (idx <= b + "-28")] = 1.0
+        return s
     rng = np.random.default_rng(sum(map(ord, sid)))
     walk = np.cumsum(rng.normal(0, scale, len(idx)))
     walk -= np.linspace(0, walk[-1], len(idx))  # keep it bounded

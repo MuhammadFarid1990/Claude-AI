@@ -231,6 +231,28 @@ python -m passive.collect --loop --every-hours 6
 A 7B model on CPU can take several minutes per question. A GPU or Apple Silicon
 is much faster. Repeat questions come from the answer cache instantly.
 
+## Analysis (sidebar section)
+
+Four analyses, computed from FRED data on your machine (no model involved). Each
+page explains its method and caveats, and cites the series and dates it uses.
+
+- **Precedent finder:** standardises six indicators (unemployment and its
+  12-month change, core PCE inflation, the Fed funds rate, the 10y-2y spread,
+  3-month payroll growth), finds the past months closest to today (at least two
+  years ago and 18 months apart), and shows what actually happened over the next
+  6, 12 and 24 months: the median and range of changes, and how many were
+  followed by an NBER recession (USREC). A precedent, not a forecast.
+- **Cycle comparison:** Fed hiking cycles, cutting cycles or recessions (dates
+  from the knowledge notes) side by side for a chosen series, with the average
+  path of completed episodes, its range, and per-episode statistics. An episode
+  still in progress is highlighted and left out of the average.
+- **Recession signals:** the Sahm rule, yield-curve inversions, the real policy
+  rate and payroll momentum, each with its threshold, a chart with recessions
+  shaded, and a track record of past signals and whether a recession followed.
+- **Lead-lag lab:** correlation of one series with another 0-60 months later,
+  the lead where it peaks, and how strong it is, with presets such as rate hikes
+  to unemployment. Correlation is not causation, and the page says so.
+
 ## Global economy
 
 The glowing globe on Economic Lens (or **🌐 World** in the sidebar) opens a
