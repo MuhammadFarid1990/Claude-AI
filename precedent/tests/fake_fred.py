@@ -30,6 +30,8 @@ SERIES = {
               "Quarterly", "Q", "SAAR", "1947-01-01", "2026-07-01", 20000.0, 100),
     "JTSJOL": ("Job Openings: Total Nonfarm", "Level in Thousands", "Level in Thous.", "Monthly", "M", "SA",
                "2000-12-01", "2026-09-01", 7000.0, 150),
+    "T10Y2Y": ("10-Year Treasury Constant Maturity Minus 2-Year Treasury Constant Maturity", "Percent", "%",
+               "Daily", "D", "NSA", "1990-01-02", "2026-11-27", 0.6, 0.03),
     "UNRATE_SHORT": ("Unemployment Rate (short synthetic history)", "Percent", "%", "Monthly", "M", "SA",
                      "2010-01-01", "2026-10-01", 5.0, 0.1),
 }

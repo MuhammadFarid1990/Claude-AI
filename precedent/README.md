@@ -146,7 +146,14 @@ python -m agent.cli --steps "How did unemployment respond to the last three rate
 streamlit run app.py                            # 4. UI at http://localhost:8501
 ```
 
-The UI has two pages:
+The UI has three pages:
+
+- **Dashboard** (the start page): the US economy at a glance. Five indicator
+  cards (unemployment, payroll change, core PCE inflation, the Fed funds rate,
+  the 10y–2y spread), each with its change and a FRED citation on hover; charts
+  for the labor market, core inflation, payroll gains and the yield curve; the
+  latest questions from the answer cache; and FRED cache activity. All of it
+  comes through the MCP tools with no model call, refreshed hourly.
 
 - **Analyze**: one question (or one of four presets) in, a chart, the FRED
   series used, the verification result and a cited explanation out, with each
@@ -252,8 +259,8 @@ precedent/
   knowledge/           2. RAG layer: corpus/*.md and rag.py (recall)
   agent/               3. Agent layer: runner, tools, SandboxedExecutor, verifier, prompts
   passive/             scheduled collector (no inference)
-  app.py               Streamlit entry point (Analyze and Chat pages)
-  ui/                  the two pages and shared rendering
+  app.py               Streamlit entry point (Dashboard, Analyze and Chat pages)
+  ui/                  the three pages, dashboard data, theme and shared rendering
   evals/               questions.json and run_evals.py
   tests/               offline tests
 ```

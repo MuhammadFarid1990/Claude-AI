@@ -30,14 +30,16 @@ theme.hero(
 theme.section('Start with a <span class="pc-grad">question</span>', "Pick a preset or write your own.")
 if "question" not in st.session_state:
     st.session_state.question = PRESETS[0][1]
-cols = st.columns(2)
-for i, (icon, p) in enumerate(PRESETS):
-    if cols[i % 2].button(f"{icon}  {p}", width="stretch", key=f"preset{i}"):
-        st.session_state.question = p
+with st.container(key="presets"):
+    cols = st.columns(2, gap="small")
+    for i, (icon, p) in enumerate(PRESETS):
+        if cols[i % 2].button(f"{icon}  {p}", width="stretch", key=f"preset{i}"):
+            st.session_state.question = p
 
-with st.container(border=True):
-    question = st.text_area("Your question", key="question", height=90)
-    run = st.button("Run analysis  →", type="primary", disabled=not question.strip())
+with st.container(key="ask"):
+    question = st.text_area("Your question", key="question", height=96, label_visibility="collapsed",
+                            placeholder="Ask about the US economy…")
+    run = st.button("✦  Run analysis", type="primary", disabled=not question.strip())
 
 if run:
     with st.status(f"Agent working with {model}. A 7B model on CPU can take 10-20 minutes.",

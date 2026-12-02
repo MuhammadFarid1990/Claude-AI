@@ -112,21 +112,63 @@ h1, h2, h3 { letter-spacing: -0.02em; }
 @media (max-width: 900px) { .pc-cards { grid-template-columns: 1fr } }
 
 /* ---------- Streamlit widgets ---------- */
-[data-testid="stButton"] button, [data-testid="stFormSubmitButton"] button {
-  border-radius: 14px; border: 1px solid var(--line-soft); background: rgba(255,255,255,.035);
-  color: var(--text); transition: all .2s; min-height: 3rem;
+/* secondary buttons: bubbly glass pills with a gradient rim */
+[data-testid="stButton"] button[kind="secondary"], button[data-testid="stBaseButton-secondary"] {
+  border-radius: 999px; min-height: 3.1rem; padding: .55rem 1.3rem; color: var(--text); font-weight: 550;
+  border: 1px solid transparent;
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,0) 60%) padding-box,
+    linear-gradient(#110c20, #110c20) padding-box,
+    linear-gradient(90deg, rgba(61,107,255,.55), rgba(168,85,247,.55), rgba(255,95,158,.55)) border-box;
+  box-shadow: 0 4px 18px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.08);
+  transition: transform .18s ease, box-shadow .18s ease, background .18s ease;
 }
-[data-testid="stButton"] button:hover {
-  border-color: rgba(217,70,239,.6); background: rgba(168,85,247,.10); color: #fff;
-  box-shadow: 0 0 22px rgba(168,85,247,.25);
+[data-testid="stButton"] button[kind="secondary"]:hover, button[data-testid="stBaseButton-secondary"]:hover {
+  transform: translateY(-2px); color: #fff;
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.12), rgba(255,255,255,0) 60%) padding-box,
+    linear-gradient(90deg, rgba(61,107,255,.22), rgba(168,85,247,.22), rgba(255,95,158,.22)) padding-box,
+    linear-gradient(90deg, #3d6bff, #a855f7, #ff5f9e) border-box;
+  box-shadow: 0 0 22px rgba(168,85,247,.45), 0 0 34px rgba(255,95,158,.25);
 }
+/* primary buttons: glossy gradient "AI" pill */
 [data-testid="stButton"] button[kind="primary"], button[data-testid="stBaseButton-primary"] {
-  background: var(--grad); border: none; color: #fff; font-weight: 650; border-radius: 999px;
-  padding: .55rem 1.8rem; box-shadow: 0 6px 28px rgba(192,38,211,.45);
+  border-radius: 999px; min-height: 3rem; padding: .6rem 1.9rem; color: #fff; font-weight: 700;
+  letter-spacing: .01em; text-shadow: 0 1px 2px rgba(30,0,60,.45);
+  border: 1px solid rgba(255,255,255,.38);
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.42) 0%, rgba(255,255,255,.10) 46%, rgba(255,255,255,0) 54%),
+    linear-gradient(90deg, #3d6bff 0%, #7b3dff 38%, #d63dff 66%, #ff5f9e 86%, #ff9a3d 100%);
+  box-shadow:
+    0 0 20px rgba(214,61,255,.55), 0 6px 26px rgba(61,107,255,.40), 0 10px 34px rgba(255,95,158,.28),
+    inset 0 -8px 14px rgba(40,0,90,.35), inset 0 1px 1px rgba(255,255,255,.75);
+  transition: transform .18s ease, box-shadow .18s ease, filter .18s ease;
 }
 [data-testid="stButton"] button[kind="primary"]:hover, button[data-testid="stBaseButton-primary"]:hover {
-  filter: brightness(1.1); box-shadow: 0 8px 36px rgba(217,70,239,.6);
+  transform: translateY(-2px) scale(1.02); filter: saturate(1.15) brightness(1.06);
+  box-shadow:
+    0 0 30px rgba(214,61,255,.75), 0 8px 34px rgba(61,107,255,.55), 0 12px 40px rgba(255,95,158,.38),
+    inset 0 -8px 14px rgba(40,0,90,.35), inset 0 1px 1px rgba(255,255,255,.85);
 }
+[data-testid="stButton"] button:disabled { opacity: .45; filter: grayscale(.3); transform: none; }
+
+/* the question bubble on Analyze */
+.st-key-ask {
+  border-radius: 30px !important; padding: 1.1rem 1.2rem .9rem !important;
+  border: 1px solid transparent !important;
+  background:
+    radial-gradient(600px 160px at 15% 0%, rgba(124,58,237,.20), transparent 70%) padding-box,
+    linear-gradient(#0f0b1d, #0f0b1d) padding-box,
+    linear-gradient(110deg, rgba(61,107,255,.7), rgba(168,85,247,.7), rgba(255,95,158,.7)) border-box !important;
+  box-shadow: 0 0 40px rgba(168,85,247,.18), 0 20px 50px rgba(0,0,0,.45);
+}
+.st-key-ask textarea { border-radius: 22px !important; font-size: 1.02rem !important; padding: .9rem 1.1rem !important; }
+.st-key-ask [data-testid="stTextArea"] > div > div { border-radius: 22px !important; }
+.st-key-ask [data-testid="stTextArea"] > div > div:focus-within {
+  border-color: #c084fc !important; box-shadow: 0 0 0 3px rgba(192,132,252,.18), 0 0 26px rgba(168,85,247,.3);
+}
+.st-key-presets [data-testid="stButton"] button { justify-content: flex-start; text-align: left; }
+
 [data-testid="stTextArea"] textarea, [data-testid="stTextInput"] input {
   background: rgba(12, 9, 24, .8) !important; border-radius: 14px !important; color: var(--text) !important;
 }
@@ -169,6 +211,49 @@ h1, h2, h3 { letter-spacing: -0.02em; }
 .pc-badge { display: inline-block; padding: .35rem .8rem; border-radius: 999px; font-weight: 650; font-size: .85rem; }
 .pc-badge.ok { color: #86efac; background: rgba(34,197,94,.12); border: 1px solid rgba(34,197,94,.35); }
 .pc-badge.warn { color: #fcd34d; background: rgba(245,158,11,.12); border: 1px solid rgba(245,158,11,.35); }
+
+/* ---------- dashboard ---------- */
+.pc-dash-title { font-size: 2rem; font-weight: 750; letter-spacing: -.02em; color: var(--text); }
+.pc-asof { color: var(--muted); font-size: .8rem; margin: .4rem 0 1.2rem; }
+.pc-kpi-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 1rem; margin-top: 1.2rem; }
+@media (max-width: 1100px) { .pc-kpi-grid { grid-template-columns: repeat(2, 1fr) } }
+.pc-kcard {
+  position: relative; padding: 1.05rem 1.1rem 1rem; border-radius: 20px; background: var(--panel);
+  border: 1px solid var(--line-soft); backdrop-filter: blur(12px); overflow: hidden;
+  transition: transform .18s, border-color .18s, box-shadow .18s;
+}
+.pc-kcard:hover { transform: translateY(-3px); border-color: var(--line); box-shadow: 0 12px 40px rgba(124,58,237,.22); }
+.pc-kcard::after {
+  content: ""; position: absolute; right: -40px; top: -40px; width: 120px; height: 120px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(168,85,247,.22), transparent 70%);
+}
+.pc-kcard .lab { font-size: .8rem; color: var(--muted); padding-right: 46px; line-height: 1.3; min-height: 2.1em; }
+.pc-kcard .val { font-size: 1.85rem; font-weight: 750; color: var(--text); margin: .35rem 0 .45rem; letter-spacing: -.02em; }
+.pc-kcard .val small { font-size: .95rem; color: var(--muted); font-weight: 600; margin-left: .15rem; }
+.pc-kcard .ic {
+  position: absolute; right: 1rem; top: 1rem; width: 40px; height: 40px; border-radius: 13px;
+  display: grid; place-items: center; font-size: 1.15rem; z-index: 1;
+  background: linear-gradient(145deg, rgba(61,107,255,.35), rgba(214,61,255,.35));
+  border: 1px solid rgba(255,255,255,.12); box-shadow: inset 0 1px 0 rgba(255,255,255,.2), 0 0 16px rgba(168,85,247,.3);
+}
+.pc-kcard .dl { font-size: .78rem; font-weight: 600; display: flex; gap: .3rem; align-items: center; }
+.pc-kcard .dl.good { color: #4ade80; } .pc-kcard .dl.bad { color: #fb7185; } .pc-kcard .dl.neutral { color: var(--muted); }
+.pc-panel-head h4 { margin: 0; font-size: 1.02rem; color: var(--text); }
+.pc-panel-head p { margin: .2rem 0 .6rem; font-size: .8rem; color: var(--muted); }
+.pc-row { display: flex; align-items: center; gap: .85rem; padding: .7rem 0; border-bottom: 1px solid var(--line-soft); }
+.pc-row:last-child { border-bottom: none; }
+.pc-row .av {
+  width: 36px; height: 36px; flex: 0 0 36px; border-radius: 12px; display: grid; place-items: center; font-weight: 800;
+  background: rgba(255,255,255,.05); border: 1px solid var(--line-soft);
+}
+.pc-row .av.good { color: #4ade80; background: rgba(34,197,94,.10); border-color: rgba(34,197,94,.3); }
+.pc-row .av.bad { color: #fbbf24; background: rgba(245,158,11,.10); border-color: rgba(245,158,11,.3); }
+.pc-row .tx { flex: 1; min-width: 0; }
+.pc-row .t1 { color: var(--text); font-size: .9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pc-row .t2 { color: var(--muted); font-size: .76rem; }
+.pc-row .rt { color: var(--muted); font-size: .76rem; white-space: nowrap; }
+.pc-bar { height: 7px; border-radius: 999px; background: rgba(255,255,255,.07); width: 140px; overflow: hidden; }
+.pc-bar > span { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #3d6bff, #a855f7, #ff5f9e); }
 </style>
 """
 
@@ -212,3 +297,36 @@ def kpis(items: list[tuple[str, str]]):
 
 def badge(ok: bool, text: str):
     html(f'<span class="pc-badge {"ok" if ok else "warn"}">{text}</span>')
+
+
+def kpi_cards(kpis):
+    arrows = {"up": "▲", "down": "▼", "flat": "●"}
+    cards = "".join(
+        f'<div class="pc-kcard" title="{k.cite}"><div class="ic">{k.icon}</div><div class="lab">{k.label}</div>'
+        f'<div class="val">{k.value}<small>{k.unit}</small></div>'
+        f'<div class="dl {k.tone}">{arrows[k.arrow]} {k.delta}</div></div>'
+        for k in kpis)
+    html(f'<div class="pc-kpi-grid">{cards}</div>')
+
+
+def panel_head(title: str, subtitle: str = ""):
+    html(f'<div class="pc-panel-head"><h4>{title}</h4>' + (f"<p>{subtitle}</p>" if subtitle else "") + "</div>")
+
+
+def _esc(t: str) -> str:
+    return str(t).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def list_rows(rows):
+    """rows: (avatar, title, subtitle, right_text, tone)."""
+    html("".join(f'<div class="pc-row"><div class="av {tone}">{av}</div><div class="tx"><div class="t1">{_esc(t1)}</div>'
+                 f'<div class="t2">{_esc(t2)}</div></div><div class="rt">{_esc(rt)}</div></div>'
+                 for av, t1, t2, rt, tone in rows))
+
+
+def progress_rows(rows):
+    """rows: (icon, title, subtitle, fraction 0..1)."""
+    html("".join(f'<div class="pc-row"><div class="av">{ic}</div><div class="tx"><div class="t1">{_esc(t1)}</div>'
+                 f'<div class="t2">{_esc(t2)}</div></div><div class="rt">{frac:.0%}</div>'
+                 f'<div class="pc-bar"><span style="width:{max(0, min(1, frac)) * 100:.0f}%"></span></div></div>'
+                 for ic, t1, t2, frac in rows))

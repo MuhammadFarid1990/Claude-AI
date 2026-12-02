@@ -31,7 +31,7 @@ theme.inject()
 model = common.sidebar_setup()
 with st.sidebar:
     use_cache = st.checkbox("Reuse cached answers", value=True, key="chat_cache")
-    if st.button("✨ New conversation", width="stretch"):
+    if st.button("✦ New conversation", width="stretch"):
         st.session_state.chat = []
         st.rerun()
 
