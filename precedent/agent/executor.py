@@ -33,6 +33,9 @@ class SandboxedExecutor(LocalPythonExecutor):
 
 def build_executor() -> SandboxedExecutor:
     import pandas as pd
+
+    from agent.chart_style import apply_style
+    apply_style()  # dark Precedent chart look for everything the agent plots
     pd.set_option("display.max_rows", 20)  # a stray print(df) shows 20 rows, not hundreds
     pd.set_option("display.max_columns", 8)
     return SandboxedExecutor()

@@ -271,8 +271,8 @@ class Verifier:
         if unknown:
             checks.append(Check("handles", False, f"unknown handles {unknown}; use the 'handle' values tools returned"))
         has_cites = bool(CITATION.search(text))
-        if not require_chart and not final.get("chart"):
-            checks.append(Check("units", True, "no chart in this reply"))
+        if not require_chart and not final.get("chart") and not used:
+            checks.append(Check("units", True, "no data used, so no chart needed"))
         else:
             checks.append(self.check_units(final, ctx, used))
         if not require_chart and not used and not has_cites:

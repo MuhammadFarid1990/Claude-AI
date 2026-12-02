@@ -151,14 +151,34 @@ The UI has two pages:
 - **Analyze**: one question (or one of four presets) in, a chart, the FRED
   series used, the verification result and a cited explanation out, with each
   agent step in a collapsible section.
-- **Chat**: a conversation. Each reply is a full agent run through the same
-  MCP tools and verification. Follow-ups such as "now do the same for payroll
+- **Chat**: a conversation, with graphs in the replies. Type `/chart` and
+  FRED ids or search words to pull a graph in seconds, straight through the MCP
+  tools with no model involved:
+
+  ```
+  /chart UNRATE since 2000
+  /chart UNRATE, FEDFUNDS since 2007 to 2012
+  /chart CPILFESL, PCEPILFE yoy since 2019      # yoy = 12-month percent change
+  /chart 10-year treasury vs 2-year treasury since 2018
+  ```
+
+  Series with the same units share one axis; different units get stacked
+  panels, never two y-scales on one axis. Each graph comes with the latest
+  value, cited, and a data table. Any other message is a full agent run through
+  the same MCP tools and verification. Follow-ups such as "now do the same for payroll
   employment" see the last three answers and the data handles they produced
   (summaries only, never rows), so the agent can reuse dates and data instead of
   fetching again. A short factual reply may skip the chart; any reply with data
   is checked the same way as on the Analyze page.
 
-Usage statistics are switched off for this project in `.streamlit/config.toml`.
+Any chat reply from the agent that uses data comes with its chart(s), and the
+verifier rejects one that does not.
+
+The look (dark theme, chart palette) lives in `ui/theme.py`,
+`agent/chart_style.py` and `.streamlit/config.toml`. The chart palette was
+checked for colour-blind separation and contrast on the dark background, and
+every line is also labelled directly at its end. Usage statistics are switched
+off in `.streamlit/config.toml`; the page loads no external fonts or scripts.
 
 Optional, the passive layer (run once, or leave it looping):
 

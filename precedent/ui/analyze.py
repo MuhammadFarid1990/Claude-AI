@@ -4,35 +4,43 @@ from __future__ import annotations
 import streamlit as st
 
 from agent.runner import run_question
-from ui import common
+from ui import common, theme
 
 PRESETS = [
-    "How did unemployment respond to the last three rate-hike cycles?",
-    "Is policy restrictive right now?",
-    "How does this labor market compare to the one before the 2008 recession?",
-    "What has core inflation done over the past two years?",
+    ("📉", "How did unemployment respond to the last three rate-hike cycles?"),
+    ("🏛️", "Is policy restrictive right now?"),
+    ("🧭", "How does this labor market compare to the one before the 2008 recession?"),
+    ("🔥", "What has core inflation done over the past two years?"),
 ]
 
+theme.inject()
 model = common.sidebar_setup()
 with st.sidebar:
     use_cache = st.checkbox("Reuse cached answer if available", value=True)
 
-st.title("Precedent")
-st.caption("Macro questions answered from FRED, by comparing past episodes with now. "
-           "Runs locally: FRED data, a local model, no hosted inference.")
+theme.hero(
+    "Local macro research agent",
+    'Every macro question<br>has a <span class="pc-grad">precedent.</span>',
+    "Precedent finds the past episodes that match your question in FRED, lines them up against today, "
+    "and shows you what happened next, with every number checked against the source.",
+    ["<b>FRED</b> data over MCP", "<b>qwen2.5-coder</b> on your machine", "Every number <b>verified</b>",
+     "<b>$0</b> per question"],
+)
 
+theme.section('Start with a <span class="pc-grad">question</span>', "Pick a preset or write your own.")
 if "question" not in st.session_state:
-    st.session_state.question = PRESETS[0]
-cols = st.columns(len(PRESETS))
-for col, p in zip(cols, PRESETS):
-    if col.button(p, width="stretch"):
+    st.session_state.question = PRESETS[0][1]
+cols = st.columns(2)
+for i, (icon, p) in enumerate(PRESETS):
+    if cols[i % 2].button(f"{icon}  {p}", width="stretch", key=f"preset{i}"):
         st.session_state.question = p
 
-question = st.text_area("Question", key="question", height=80)
-run = st.button("Run", type="primary", disabled=not question.strip())
+with st.container(border=True):
+    question = st.text_area("Your question", key="question", height=90)
+    run = st.button("Run analysis  →", type="primary", disabled=not question.strip())
 
 if run:
-    with st.status(f"Agent working with {model} (a 7B model on CPU can take 10-20 minutes)...",
+    with st.status(f"Agent working with {model}. A 7B model on CPU can take 10-20 minutes.",
                    expanded=True) as status:
         def on_step(s):
             status.write(common.step_label(s))
@@ -46,26 +54,39 @@ if run:
             st.error(f"{type(e).__name__}: {e}")
 
 out = st.session_state.get("result")
-if out is None:
-    st.stop()
+if out is not None:
+    theme.section('The <span class="pc-grad">answer</span>', out.question)
+    if out.error:
+        st.error(out.error)
+    else:
+        common.run_kpis(out)
+        left, right = st.columns([3, 2], gap="medium")
+        with left:
+            with st.container(border=True):
+                if common.chart_paths(out):
+                    common.chart(out)
+                else:
+                    st.info("No chart was produced.")
+        with right:
+            with st.container(border=True):
+                common.verification_badge(out)
+                st.markdown(out.answer.replace("$", r"\$"))
+            with st.container(border=True):
+                st.markdown("**Checks**")
+                common.render_checks(out.verification or {})
+        st.markdown("**FRED series used**")
+        common.render_series(out)
+        if out.from_answer_cache:
+            st.caption(common.run_meta(out))
+    with st.expander(f"Agent steps ({len(out.steps)})  ·  search, retries and checks"):
+        common.render_steps(out.steps)
 
-if out.error:
-    st.error(out.error)
-else:
-    st.caption(common.run_meta(out))
-    left, right = st.columns([3, 2])
-    with left:
-        if out.chart:
-            common.chart(out)
-        else:
-            st.info("No chart was produced.")
-    with right:
-        st.subheader("Answer")
-        st.markdown(out.answer.replace("$", r"\$"))
-        st.subheader("Verification")
-        common.verification_badge(out)
-        common.render_checks(out.verification or {})
-    st.subheader("FRED series used")
-    common.render_series(out)
-st.subheader("Agent steps")
-common.render_steps(out.steps)
+theme.section('How <span class="pc-grad">Precedent</span> works')
+theme.cards([
+    ("🔌", "MCP data layer", "FRED exposed as five MCP tools. Data stays in local handles; the model sees "
+                             "summaries, never raw rows. Every response is cached in SQLite."),
+    ("📚", "Knowledge recall", "A local index of Fed hiking and cutting cycles, NBER recessions and a series "
+                               "glossary tells the agent which past windows to compare."),
+    ("🛡️", "Verified answers", "Before you see it, a separate check confirms chart units, date coverage, and "
+                               "that every number traces to a FRED observation."),
+])

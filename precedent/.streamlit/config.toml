@@ -1,3 +1,10 @@
 # Keep the app fully local: no usage statistics sent to Streamlit.
 [browser]
 gatherUsageStats = false
+
+[theme]
+base = "dark"
+primaryColor = "#a855f7"
+backgroundColor = "#07060d"
+secondaryBackgroundColor = "#141024"
+textColor = "#ece8fa"

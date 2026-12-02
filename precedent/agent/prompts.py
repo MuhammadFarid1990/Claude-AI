@@ -59,8 +59,9 @@ label the axis 'Percent change from year ago' and add "chart_transform": "yoy_pc
 """
 
 CHAT_NOTE = (
-    "\n(This is a chat reply. Make a chart when you compare or show data. For a short factual reply without "
-    "data you may skip the chart and call final_answer({\"answer\": text, \"chart\": None, \"handles\": []}).)"
+    "\n(This is a chat reply. If you use ANY data, plot it and call save_chart(); the user wants to see the graph. "
+    "You may save more than one chart. Only a reply that uses no data at all may skip the chart: "
+    "final_answer({\"answer\": text, \"chart\": None, \"handles\": []}).)"
 )
 
 

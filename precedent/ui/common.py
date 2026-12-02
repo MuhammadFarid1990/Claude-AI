@@ -97,18 +97,33 @@ def render_series(out):
         st.dataframe(pd.DataFrame(out.series).rename(columns={"id": "Series id", "title": "Title", "units": "Units",
                                                               "frequency": "Frequency"}),
                      hide_index=True, width="stretch")
-    if out.recall_sources:
+    if getattr(out, "recall_sources", None):
         st.caption("Knowledge notes consulted: " + ", ".join(out.recall_sources))
 
 
 def verification_badge(out):
-    v = out.verification or {}
-    if v.get("passed"):
-        st.success("✅ Verification passed")
-    else:
-        st.warning("⚠️ Verification failed: treat with caution")
+    from ui import theme
+    ok = bool((out.verification or {}).get("passed"))
+    theme.badge(ok, "✓ Verified against FRED" if ok else "⚠ Verification failed: treat with caution")
+
+
+def chart_paths(out) -> list[str]:
+    paths = list(getattr(out, "charts", None) or []) or ([out.chart] if out.chart else [])
+    return [p for p in paths if p and Path(p).exists()]
 
 
 def chart(out, width="stretch"):
-    if out.chart and Path(out.chart).exists():
-        st.image(out.chart, width=width)
+    for p in chart_paths(out):
+        st.image(p, width=width)
+
+
+def run_kpis(out):
+    from ui import theme
+    calls = out.fred_calls or {}
+    v = out.verification or {}
+    theme.kpis([
+        ("✓ passed" if v.get("passed") else "✗ failed", "verification"),
+        (str(out.n_steps), "agent steps" + (" · revised" if out.revised else "")),
+        (f"{calls.get('cache', 0)}/{calls.get('cache', 0) + calls.get('network', 0)}", "FRED calls from cache"),
+        ("cached" if out.from_answer_cache else f"{out.elapsed_s:.0f}s", "answer" if out.from_answer_cache else "run time"),
+    ])

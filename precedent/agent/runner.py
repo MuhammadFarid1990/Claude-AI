@@ -40,6 +40,7 @@ class RunOutput:
     model: str
     answer: str = ""
     chart: str | None = None
+    charts: list[str] = field(default_factory=list)  # every chart of the final answer, main chart first
     series: list[dict] = field(default_factory=list)
     verification: dict = field(default_factory=dict)
     verification_history: list[dict] = field(default_factory=list)
@@ -249,6 +250,9 @@ def run_question(question: str, model=None, use_cache: bool = True, knowledge=No
                 out.answer = str(final["answer"])
                 fallback = ctx.charts[-1]["path"] if (ctx.charts and require_chart) else ""
                 out.chart = str(final.get("chart") or fallback) or None
+                final_phase = ctx.phase
+                extra = [c["path"] for c in ctx.charts if c.get("phase") == final_phase]
+                out.charts = list(dict.fromkeys(([out.chart] if out.chart else []) + extra))
                 sids = []
                 for h in ctx.handles:
                     if h["handle"] in final["handles"]:

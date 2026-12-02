@@ -223,7 +223,8 @@ class Load(_CtxTool):
 
 class SaveChart(_CtxTool):
     name = "save_chart"
-    description = ("Save the current matplotlib figure as the answer's chart and return its file path. Before calling, "
+    description = ("Save the current matplotlib figure as a chart for the answer and return its file path. You may "
+                   "save several charts (one figure each); pass the most important one as 'chart'. Before calling, "
                    "set a title and a y-axis label that states the units exactly as series_info reports them "
                    "(e.g. 'Percent'), or 'Index (t=0 = 100)' for indexed event windows.")
     inputs = {"title": {"type": "string", "description": "short chart title", "nullable": True}}
@@ -237,11 +238,14 @@ class SaveChart(_CtxTool):
         axes = [ax for ax in fig.get_axes() if ax.has_data()]
         if not axes:
             raise ToolError("The current figure has no plotted data. Plot first, then call save_chart().")
+        from agent.chart_style import label_line_ends
+        for ax in axes:
+            label_line_ends(ax)  # direct labels so identity never relies on colour alone
         path = config.CHART_DIR / f"{self.ctx.run_id}_{len(self.ctx.charts) + 1}.png"
         fig.savefig(path, dpi=150, bbox_inches="tight")
         plt.close(fig)
         self.ctx.charts.append({"path": str(path), "ylabels": [ax.get_ylabel() for ax in axes],
-                                "title": title or ""})
+                                "title": title or "", "phase": self.ctx.phase})
         return str(path)
 
 
