@@ -222,9 +222,9 @@ text(s, 0.85, 5.5, 11.7, 1.25, [
     [("Proven live on the laptop: ", {"bold": True, "color": GREEN}),
      ("tools and the check. The real run chose UNRATE, wrote its own code and passed all four checks in 4 steps.", {})],
     [("Proven in tests, live test pending: ", {"bold": True, "color": AMBER}),
-     ("the retry loop. A scripted run shows the refusal (recall first), the too-short series error, the search "
-      "again, the blocked import, the failed check and the revision. Live proof: ask about U-6 unemployment "
-      "around 1990 (the series starts in 1994).", {})]], size=12.5, spacing=1.25)
+     ("the retry loop. Tests show the too-short-series error, the new search, the switch to another series, the "
+      "blocked import, the failed check and the revision. The live test (U-6 around 1990) was still running at the "
+      "time of writing.", {})]], size=12.5, spacing=1.25)
 notes(s, "Three things make it an agent rather than a script: it decides which tools to call, it loops when a tool "
          "fails, and a separate check must pass before the user sees an answer. Be clear that the retry behaviour "
          "is so far proven with a scripted model in tests.")
@@ -280,73 +280,68 @@ notes(s, "The UI talks to Prism. Prism reads the notes through recall (RAG) and 
 
 # ---------------- 5. MCP ----------------
 s = prs.slides.add_slide(BLANK)
-header(s, "How MCP works · ContextFabric", "The agent never touches FRED: it asks an MCP server", 5)
-text(s, 0.6, 1.45, 12, 0.6, "MCP (Model Context Protocol) is a standard way for an AI agent to use outside tools. "
-     "ContextFabric is our MCP server: it runs as a separate process, and the agent talks to it as an MCP client "
-     "over stdio (JSON-RPC).", size=13.5, color=MUTED, spacing=1.2)
-tools = [("search_series(query, limit)", "find series by keywords"), ("series_info(series_id)", "units, frequency, date range"),
-         ("get_observations(id, start, end)", "fetch a series"), ("align_series(ids, freq, how)", "one frequency; refuses to invent data"),
-         ("event_window(id, dates, before, after)", "episodes aligned on t = 0")]
-box(s, 0.6, 2.25, 5.6, 3.05)
-text(s, 0.8, 2.33, 5.2, 0.3, "THE 5 TOOLS", size=12, bold=True, color=CYAN)
-for i, (t, d) in enumerate(tools):
-    text(s, 0.8, 2.7 + i * 0.5, 5.3, 0.5, [[(t, {"bold": True, "color": TEXT, "size": 12})], [(d, {"color": MUTED, "size": 10.5})]],
-         spacing=1.0)
-box(s, 6.45, 2.25, 6.3, 3.05)
-text(s, 6.65, 2.33, 6.0, 0.3, "CONTEXT DISCIPLINE: SUMMARIES, NOT ROWS", size=12, bold=True, color=CYAN)
-text(s, 6.65, 2.7, 6.0, 0.5, "A tool stores the data under a named handle and returns only a short summary. The "
-     "agent's code loads the data by handle, so a 7B model writes code instead of reading hundreds of numbers.",
-     size=11.5, color=MUTED, spacing=1.15)
-box(s, 6.65, 3.55, 5.9, 1.6, fill="0B1222", line=LINE)
-text(s, 6.8, 3.62, 5.7, 1.5, ['{ "handle": "unrate_ew_3", "series_id": "UNRATE",', '  "units": "Percent", "rows": 49,',
-                               '  "columns": ["2004-06-30", "2015-12-16", "2022-03-16"],',
-                               '  "paths": [{ "t0_value": 5.6, "complete": true }, …] }'], size=11, color=ORANGE2, spacing=1.1)
-# flow
-flow = [("Prism code", ORANGE), ("MCP client", CYAN), ("ContextFabric server", CYAN), ("SQLite cache", TEXT), ("FRED API", TEXT)]
-for i, (t, c) in enumerate(flow):
-    x = 0.6 + i * 2.5
-    box(s, x, 5.6, 2.1, 0.55, fill=PANEL2, line=c)
-    text(s, x, 5.6, 2.1, 0.55, t, size=12, bold=True, color=c, align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE)
-    if i < len(flow) - 1:
-        arrow(s, x + 2.1, 5.875, x + 2.5, 5.875, color=DIM, width=1.4)
-text(s, 0.6, 6.3, 12.2, 0.6, "Cache hit → no network call. Network down → the last stored copy is served and flagged. "
-     "Network calls are spaced 0.6 s apart (FRED allows 120 a minute); HTTP 429 is retried after 1, 2, 4, 8, 16 s.",
-     size=12, color=MUTED, spacing=1.2)
-notes(s, "Because data access goes through MCP, the agent could be swapped for any MCP client, and the same tools "
-         "power Ask Prism, the World map and the Analysis pages.")
+header(s, "How MCP works · ContextFabric", "The MCP process: how Prism gets FRED data", 5)
+text(s, 0.6, 1.4, 12.2, 0.55, [[("MCP (Model Context Protocol)", {"bold": True, "color": TEXT}),
+     (" is an open standard for giving an AI agent tools. ContextFabric is our MCP server; Prism is its client. "
+      "Prism never calls FRED itself.", {})]], size=13, color=MUTED)
+steps = [("1", "Connect", "Prism starts ContextFabric as a separate process and opens an MCP session over stdio "
+          "(JSON-RPC). The server lists its 5 tools with their inputs.",
+          "Why: a standard interface; any MCP client can reuse the same tools."),
+         ("2", "Call", "Prism's code calls a tool, e.g. event_window(\"UNRATE\", [2004, 2015, 2022 dates], 12, 36). The "
+          "call travels as an MCP call_tool request.", "Why: the agent works through tools it is allowed to use, not raw web access."),
+         ("3", "Cache first", "The server builds a key from the call and checks SQLite. Fresh copy (data < 6 h, "
+          "metadata < 7 days): answered with no network call.", "Why: repeat questions are instant and cost nothing."),
+         ("4", "Fetch politely", "Otherwise it calls api.stlouisfed.org with the free key: 0.6 s between calls, "
+          "429 retried after 1, 2, 4, 8, 16 s; network down → last stored copy.", "Why: FRED allows 120 calls a minute; demos survive a dead network."),
+         ("5", "Store, summarise", "The data frame is saved under a handle (e.g. unrate_ew_3). Only a summary "
+          "goes back: units, frequency, rows, dates, first/last values.", "Why: a 7B model writes code well but reads long tables badly."),
+         ("6", "Use", "Prism's code calls load(\"unrate_ew_3\") inside the sandbox, analyses it with pandas and "
+          "cites values with cite().", "Why: numbers come from data in code, not from the model's memory.")]
+for i, (n, t, d, why) in enumerate(steps):
+    x = 0.6 + (i % 3) * 4.1
+    y = 2.1 + (i // 3) * 2.45
+    box(s, x, y, 3.9, 2.25, line=CYAN if i in (1, 4) else LINE)
+    pill(s, x + 0.18, y + 0.18, 0.38, n, fill=CYAN, size=12)
+    text(s, x + 0.68, y + 0.17, 3.1, 0.4, t.upper(), size=13, bold=True, color=CYAN)
+    text(s, x + 0.2, y + 0.65, 3.55, 1.05, d, size=11, color=TEXT, spacing=1.12)
+    text(s, x + 0.2, y + 1.68, 3.55, 0.55, why, size=10, color=GREEN, spacing=1.05)
+    if i % 3 < 2:
+        arrow(s, x + 3.9, y + 1.1, x + 4.1, y + 1.1, color=CYAN, width=1.4)
+text(s, 0.6, 7.0, 6, 0.3, "", size=1)
+notes(s, "Walk through the six steps with the hiking-cycle question. Key points: MCP is the only door to the data, "
+         "the cache makes it fast and free, and handles keep the model's context small so it writes code instead of "
+         "reading numbers.")
 
 # ---------------- 6. RAG ----------------
 s = prs.slides.add_slide(BLANK)
-header(s, "How RAG works · Knowledge-Grounded Generation", "The agent looks things up before it acts", 6)
-pipe = [("5 notes", "Fed hiking + cutting cycles, NBER recessions, series glossary, interpretation"),
-        ("Split", "one passage per section: 23 passages, plus 25 glossary series entries"),
-        ("Embed", "nomic-embed-text via Ollama /api/embed (local)"),
-        ("Store", "normalised vectors in SQLite"),
-        ("recall(q)", "embed the question, cosine similarity, top 3 with source files")]
-for i, (t, d) in enumerate(pipe):
-    x = 0.6 + i * 2.48
-    box(s, x, 1.55, 2.25, 1.75, line=VIOLET if i in (2, 4) else LINE)
-    text(s, x + 0.15, 1.65, 2.0, 0.35, t.upper(), size=13, bold=True, color=VIOLET)
-    text(s, x + 0.15, 2.05, 2.0, 1.2, d, size=11, color=MUTED, spacing=1.15)
-    if i < 4:
-        arrow(s, x + 2.25, 2.42, x + 2.48, 2.42, color=VIOLET, width=1.6)
-uses = [("Recall first", "For any question about a past period, the data tools refuse to run until recall() has been "
-         "called, so dates come from the notes, not from the model's memory."),
-        ("Event dates", "“last three hiking cycles” → 2004-06-30, 2015-12-16, 2022-03-16, read from fed_hiking_cycles.md."),
-        ("Series choice", "Ask Prism ranks the glossary entries against the question to pick FRED series."),
-        ("Today's readings", "Each dashboard insight turns today's value into a question (curve inverted? inflation above "
-         "2%?) and retrieves the matching note; chart shading uses recession and cycle dates from the notes.")]
-for i, (t, d) in enumerate(uses):
-    x = 0.6 + (i % 2) * 6.15
-    y = 3.6 + (i // 2) * 1.35
-    card(s, x, y, 6.0, 1.2, t, d, accent=VIOLET, body_size=11)
-box(s, 0.6, 6.35, 12.15, 0.55, fill=PANEL2)
-text(s, 0.8, 6.38, 11.8, 0.5, [[("Trust: ", {"bold": True, "color": GREEN}),
-                               ("uncertain facts are marked TODO in the notes, and python -m knowledge.verify_corpus checks every "
-                                "date and series detail against FRED itself (DFEDTAR, DFEDTARU, USREC, metadata).", {})]],
-     size=11.5, color=MUTED, anchor=MSO_ANCHOR.MIDDLE)
-notes(s, "RAG gives the agent context FRED cannot: which past windows matter. Retrieval decides what to ask for; "
-         "MCP then fetches it.")
+header(s, "How RAG works · Knowledge-Grounded Generation", "The RAG process: retrieve first, then generate", 6)
+text(s, 0.6, 1.4, 12.2, 0.55, [[("RAG (Retrieval-Augmented Generation)", {"bold": True, "color": TEXT}),
+     (" means the model reads relevant notes before it answers, instead of relying on what it remembers. "
+      "Everything runs locally.", {})]], size=13, color=MUTED)
+steps = [("1", "Write notes", "5 short markdown files: Fed hiking and cutting cycles, NBER recessions, a series "
+          "glossary, interpretation notes. Uncertain facts marked TODO.", "Why: FRED has the data, not which dates matter."),
+         ("2", "Index", "Split by section → 23 passages + 25 glossary entries. nomic-embed-text (Ollama /api/embed) "
+          "turns each into a vector, stored in SQLite.", "Why: meaning-based search, local and free; rebuilt when notes change."),
+         ("3", "Retrieve", "Before Prism starts, the question is embedded and compared by cosine similarity; the "
+          "top 3 passages come back with their source files.", "Why: one step saved, and the agent starts with facts."),
+         ("4", "Ground", "The passages go into Prism's task: “last three hiking cycles” → 2004-06-30, 2015-12-16, "
+          "2022-03-16 from fed_hiking_cycles.md.", "Why: dates come from notes, not the model's memory."),
+         ("5", "Guard", "If a question names a past period and no notes were retrieved, the data tools refuse to run "
+          "until recall() is called.", "Why: it cannot skip the lookup."),
+         ("6", "Verify the notes", "python -m knowledge.verify_corpus checks every date and series detail in the "
+          "notes against FRED itself (DFEDTAR/DFEDTARU, USREC, metadata).", "Why: the notes are checked against the source too.")]
+for i, (n, t, d, why) in enumerate(steps):
+    x = 0.6 + (i % 3) * 4.1
+    y = 2.1 + (i // 3) * 2.45
+    box(s, x, y, 3.9, 2.25, line=VIOLET if i in (2, 3) else LINE)
+    pill(s, x + 0.18, y + 0.18, 0.38, n, fill=VIOLET, size=12)
+    text(s, x + 0.68, y + 0.17, 3.1, 0.4, t.upper(), size=13, bold=True, color=VIOLET)
+    text(s, x + 0.2, y + 0.65, 3.55, 1.05, d, size=11, color=TEXT, spacing=1.12)
+    text(s, x + 0.2, y + 1.68, 3.55, 0.55, why, size=10, color=GREEN, spacing=1.05)
+    if i % 3 < 2:
+        arrow(s, x + 3.9, y + 1.1, x + 4.1, y + 1.1, color=VIOLET, width=1.4)
+notes(s, "RAG decides what to ask for; MCP then fetches it. The same retrieval powers the dashboard's insights "
+         "(today's reading becomes the question), chart shading (recession and cycle dates) and Ask Prism's series choice.")
 
 # ---------------- 7. APIs ----------------
 s = prs.slides.add_slide(BLANK)
@@ -367,8 +362,8 @@ for i, (t, c, items) in enumerate(apis):
     text(s, x + 0.2, 2.05, 3.6, 2.0, [[("• " + it, {})] for it in items], size=11, color=MUTED, spacing=1.2)
 box(s, 0.6, 4.3, 12.15, 2.55)
 text(s, 0.8, 4.38, 11.8, 0.3, "ONE QUESTION, START TO FINISH", size=12, bold=True, color=ORANGE)
-seq = ["UI sends the question to Prism", "Ollama /api/chat: the model plans and writes code",
-       "Ollama /api/embed + SQLite: recall() returns notes", "MCP call_tool → ContextFabric → cache or FRED",
+seq = ["UI shows an instant view in ~2 s (RAG + MCP, no model)", "Ollama /api/embed + SQLite: notes retrieved first",
+       "Ollama /api/chat: the model plans and writes code", "MCP call_tool → ContextFabric → cache or FRED",
        "Sandbox runs pandas, saves the chart", "Verifier re-fetches values (cache hits), checks",
        "Answer + chart + citations shown, cached"]
 for i, t in enumerate(seq):
@@ -379,58 +374,59 @@ for i, t in enumerate(seq):
 notes(s, "FRED is the only external network call, and repeat questions are served from the local cache. The daily "
          "collector (Windows Task Scheduler, 07:30) and the dashboard's background refresh keep the snapshot current.")
 
-# ---------------- 8. Product ----------------
+# ---------------- 8. Justification ----------------
 s = prs.slides.add_slide(BLANK)
-header(s, "What you can do with it", "One portal: dashboard, world view, analysis, agent", 8)
-feats = [("Economic Lens", ORANGE, "US dashboard from local data in about a second. Range 1D–20Y; cards with "
-          "10-year rings and trend lines; insights matched to today's readings."),
-         ("Ask Prism", ORANGE, "Pop-up. Dashboard tab in seconds (retrieval + MCP); Analysis tab runs the full agent and "
-          "verifies every number."),
-         ("World", CYAN, "Click any country on the map. Series are found on FRED; anything missing says “Not available "
-          "on FRED”; stale series are flagged."),
-         ("Precedent finder", VIOLET, "Past months most like today on six indicators, and what happened 6, 12 and 24 "
-          "months later, including recessions."),
-         ("Cycle comparison", VIOLET, "Hiking cycles, cuts or recessions side by side with the average path and its range."),
-         ("Recession signals", VIOLET, "Sahm rule, yield-curve inversions, real policy rate, payroll momentum, each with "
-          "its track record."),
-         ("Lead-lag lab", VIOLET, "How many months one series leads another, and how strongly. Correlation, not causation."),
-         ("Chat", ORANGE, "Follow-up questions, and /chart for instant FRED graphs (add yoy for inflation).")]
-for i, (t, c, d) in enumerate(feats):
-    x = 0.6 + (i % 4) * 3.07
-    y = 1.55 + (i // 4) * 2.65
-    card(s, x, y, 2.92, 2.45, t, d, accent=c, title_size=13, body_size=11.5)
-notes(s, "The dashboard and analysis pages use no model at all, so they are fast. The agent is used where language "
-         "and reasoning are needed: Ask Prism's Analysis tab, Analyze and Chat.")
+header(s, "Why it is built this way", "Every design choice has a reason", 8)
+rows = [("Agent, not a script", "Questions vary; an agent chooses series and tools, recovers from errors, and "
+         "writes the analysis in code. A script handles one question shape.", ORANGE),
+        ("Code-writing agent (smolagents)", "Writing pandas is more reliable than asking a 7B model to do arithmetic "
+         "in text; every computation is visible and re-runnable.", ORANGE),
+        ("MCP for data", "One standard door to FRED: the agent, Ask Prism, World and Analysis share the same "
+         "tools, cache and rate limits.", CYAN),
+        ("Handles, not rows", "Keeps the model's context small and fast; it reads summaries and computes on the data.", CYAN),
+        ("RAG for context", "Dates and series choices come from checked notes, not model memory, the main source of "
+         "invented facts.", VIOLET),
+        ("Deterministic verifier", "Code, not another model: it recomputes every cited number from FRED and rejects "
+         "wrong units, wrong dates and uncited numbers.", GREEN),
+        ("Local model (Ollama)", "No hosted inference: $0 per question, data stays on the PC, works offline from cache.", AMBER),
+        ("SQLite + daily collector", "One file, no server. Passive refresh costs no inference; the active layer runs only when asked.", AMBER)]
+for i, (t, d, c) in enumerate(rows):
+    x = 0.6 + (i % 2) * 6.15
+    y = 1.5 + (i // 2) * 1.35
+    card(s, x, y, 6.0, 1.22, t, d, accent=c, title_size=12.5, body_size=11)
+notes(s, "Use this slide to answer 'why not just call an LLM API?': cost, privacy, and above all trust, because "
+         "every number is recomputed from FRED before it is shown.")
 
-# ---------------- 9. Trust ----------------
+# ---------------- 9. Proof ----------------
 s = prs.slides.add_slide(BLANK)
-header(s, "Trust, testing and limits", "Built to show its work and to refuse invented numbers", 9)
-stats = [("69", "automated tests pass", GREEN), ("155 / 155", "displayed numbers re-derived from raw FRED", GREEN),
-         ("47 / 47", "checks that every number follows a new FRED release", GREEN), ("5 / 5", "invented-number attempts caught", GREEN)]
-for i, (v, l, c) in enumerate(stats):
-    x = 0.6 + i * 3.07
-    box(s, x, 1.55, 2.92, 1.25)
-    text(s, x + 0.2, 1.62, 2.6, 0.6, v, size=28, bold=True, color=c)
-    text(s, x + 0.2, 2.2, 2.6, 0.55, l, size=11, color=MUTED, spacing=1.1)
-card(s, 0.6, 3.05, 6.0, 2.0, "How hallucinations are blocked",
-     [[("• Every number must carry [series, units, date] and is recomputed from FRED", {})],
-      [("• Dates come from the notes (recall first), not model memory", {})],
-      [("• Chart units must match FRED metadata; coverage is checked", {})],
-      [("• Answers built on old data are not reused after a refresh", {})]], accent=GREEN, body_size=11.5)
-card(s, 6.75, 3.05, 6.0, 2.0, "Honest limits",
-     [[("• A 7B model on a laptop CPU takes 10–20 minutes per full answer", {})],
-      [("• A number written in words (“five percent”) would slip past the check", {})],
-      [("• International FRED series lag the US and some are discontinued", {})],
-      [("• Past episodes are precedents, not forecasts", {})]], accent=AMBER, body_size=11.5)
-box(s, 0.6, 5.3, 12.15, 1.5, fill=PANEL2, line=ORANGE)
-text(s, 0.8, 5.38, 11.8, 0.3, "NEXT STEPS", size=12, bold=True, color=ORANGE)
-text(s, 0.8, 5.7, 11.8, 1.1, [
-    [("1. ", {"bold": True, "color": ORANGE}), ("Live retry test: U-6 unemployment around the 1990 recession (series starts 1994).", {})],
-    [("2. ", {"bold": True, "color": ORANGE}), ("Run the 5 evals with qwen2.5-coder:7b and a larger model, and compare.", {})],
-    [("3. ", {"bold": True, "color": ORANGE}), ("Run python -m knowledge.verify_corpus against FRED; give Prism the analysis tools.", {})]],
-     size=12.5, spacing=1.2)
-notes(s, "Test counts are from the offline suite (synthetic FRED data and a scripted model). The live laptop run "
-         "proved the agent end to end on real data once; the evals and the retry test are the next live proofs.")
+header(s, "Proof", "Tested on the laptop, against real FRED data", 9)
+live = [("Answers the hike-cycle question", "UNRATE found, data pulled with event_window, 4 code steps, chart, 63 words", "PROVEN", GREEN),
+        ("Verifies units and dates", "Units, coverage and all 6 figures recomputed from FRED: passed", "PROVEN", GREEN),
+        ("Rejects bad answers (real data)", "Wrong unit label, wrong date (FRED: 5.4, not 5.6) and invented 7.9%", "PROVEN", GREEN),
+        ("Tools: data fetch + Python", "event_window and sandboxed pandas used live", "PROVEN", GREEN),
+        ("Tool: FRED series search", "In the live run the notes led straight to UNRATE; search is tested and now always used first", "PARTLY", AMBER),
+        ("Loop: switches series", "U-6 (starts 1994) for 1990: proven in tests; live run was in progress at the time of writing", "PENDING", AMBER),
+        ("FRED API, free key", "api.stlouisfed.org answered through ContextFabric", "PROVEN", GREEN),
+        ("Local model, $0", "qwen2.5-coder:7b + nomic-embed-text on localhost; no hosted keys", "PROVEN", GREEN),
+        ("Stack + Docker", "smolagents, pandas, Streamlit; image built and ran (health OK, non-root)", "PROVEN", GREEN)]
+box(s, 0.6, 1.45, 8.3, 5.45)
+for i, (t, ev, st_, c) in enumerate(live):
+    y = 1.58 + i * 0.585
+    pill(s, 0.75, y + 0.05, 1.05, st_, fill=c, size=9.5, h=0.3)
+    text(s, 1.95, y, 6.8, 0.3, t, size=12, bold=True)
+    text(s, 1.95, y + 0.26, 6.8, 0.3, ev, size=9.8, color=MUTED)
+for i, (v, l) in enumerate([("70", "automated tests pass"), ("155 / 155", "displayed numbers re-derived from raw FRED"),
+                            ("2.4 s", "instant view while the agent works"), ("5 / 5", "invented-number attempts caught")]):
+    y = 1.45 + i * 1.12
+    box(s, 9.15, y, 3.6, 1.0)
+    text(s, 9.35, y + 0.06, 3.3, 0.5, v, size=24, bold=True, color=GREEN)
+    text(s, 9.35, y + 0.58, 3.3, 0.4, l, size=10.5, color=MUTED)
+box(s, 9.15, 5.95, 3.6, 0.95, fill=PANEL2, line=AMBER)
+text(s, 9.3, 6.0, 3.35, 0.9, [[("Limits: ", {"bold": True, "color": AMBER}),
+                              ("a 7B model on a laptop CPU takes minutes per step; precedents are not forecasts.", {})]],
+     size=10.5, color=MUTED)
+notes(s, "Every line marked PROVEN was observed live on the Windows laptop with real FRED data, except the Docker "
+         "build, which was built and run in a Linux container. PARTLY and PENDING are stated as they are.")
 
 prs.save(OUT)
 print("saved", OUT)

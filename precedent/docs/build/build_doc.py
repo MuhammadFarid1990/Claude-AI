@@ -19,13 +19,13 @@ for side in ("left_margin", "right_margin"):
     setattr(sec, side, Cm(1.5))
 sec.top_margin, sec.bottom_margin = Cm(1.2), Cm(1.1)
 st = d.styles["Normal"]
-st.font.name, st.font.size = FONT, Pt(8.9)
+st.font.name, st.font.size = FONT, Pt(8.2)
 st.element.rPr.rFonts.set(qn("w:eastAsia"), FONT)
 st.paragraph_format.space_after = Pt(0)
 st.paragraph_format.line_spacing = 1.0
 
 
-def para(text_runs, size=8.9, space_after=1.5, align=None, color=None, bold=False):
+def para(text_runs, size=8.2, space_after=1.5, align=None, color=None, bold=False):
     p = d.add_paragraph()
     p.paragraph_format.space_after = Pt(space_after)
     if align:
@@ -90,7 +90,9 @@ heading("3 · Knowledge-Grounded Generation, the RAG layer  (knowledge/)")
 bullet("Index: ", "5 markdown notes split by section (23 passages) plus 25 glossary series entries, embedded with "
        "nomic-embed-text (search_document / search_query prefixes), L2-normalised, stored as BLOBs in SQLite; rebuilt "
        "automatically when the corpus hash changes.")
-bullet("Use: ", "recall(q) returns the top 3 passages by cosine similarity with source files; find_series ranks the "
+bullet("Process: ", "before Prism starts, the question is embedded and the top 3 passages (cosine similarity) go into "
+       "its task with their source files (retrieve, then generate; saves a step). recall() stays available as a tool, and "
+       "data tools refuse to run for past-period questions until notes are retrieved. find_series ranks the "
        "glossary; history.py extracts recession and Fed-cycle dates. verify_corpus.py checks every date and series "
        "detail against FRED (DFEDTAR/DFEDTARU, USREC, metadata).")
 
@@ -100,17 +102,27 @@ bullet("FRED REST: ", "api.stlouisfed.org/fred (series/search, series, series/ob
 bullet("Passive vs active: ", "passive/collect.py refreshes the watchlist and opened countries (Task Scheduler 07:30; "
        "dashboard background refresh when data is over a day old), no inference. The active layer runs on demand.")
 bullet("SQLite (data/precedent.db): ", "fred_cache, fred_call_log, handles, kb_passages, kb_series, answers, world_catalog.")
-bullet("Fast paths without the model: ", "Economic Lens (local snapshot), Ask Prism Dashboard tab (RAG picks series "
+bullet("Fast paths without the model: ", "Analyze instant view (about 2 s, while Prism works), Economic Lens (local snapshot), Ask Prism Dashboard tab (RAG picks series "
        "and dates, MCP fetches), World pages, Analysis pages (analysis/engine.py: nearest-neighbour precedents, cycle "
        "paths, Sahm rule, inversions, lead-lag).")
 
-heading("5 · Testing and status")
-para([("69 offline tests (synthetic FRED, scripted model); 155/155 displayed numbers re-derived from raw data; "
-       "47/47 checks that every number follows a new release; 5/5 invented-number attempts rejected. ", {}),
-      ("Live: ", {"bold": True, "color": NAVY}),
-      ("one real run on a Windows laptop passed verification in 4 steps (16.5 min on CPU). ", {}),
-      ("Pending: ", {"bold": True, "color": NAVY}),
-      ("live retry test (U-6 around 1990), the 5 evals, verify_corpus against FRED. Stack: smolagents 1.26, mcp 1.30, "
+heading("5 · Why this design")
+para("Agent, because questions vary and it must choose series and recover from errors · code-writing, because pandas "
+     "is more reliable than a 7B model doing arithmetic in text · MCP, one standard door to FRED shared by every page · "
+     "handles, to keep the model's context small · RAG, so dates come from checked notes rather than model memory · a "
+     "deterministic verifier, because a second model could also be wrong · Ollama and SQLite, for $0 per question, "
+     "privacy and offline use.", space_after=0)
+
+heading("6 · Proof and status")
+para([("Live on the Windows laptop, real FRED: ", {"bold": True, "color": NAVY}),
+      ("answers the hike-cycle question (UNRATE, event_window, 4 code steps, chart, 63 words, all 6 figures recomputed); "
+       "units and dates verified; wrong label, wrong date and an invented number rejected; FRED with a free key; model and "
+       "embeddings on localhost. ", {}),
+      ("Partly / pending: ", {"bold": True, "color": NAVY}),
+      ("the live run reached UNRATE from the notes without calling search (the agent now always searches first); the "
+       "live retry-loop test (U-6 around 1990) was running at the time of writing; both are proven in tests. ", {}),
+      ("Offline: ", {"bold": True, "color": NAVY}),
+      ("70 tests, 155/155 displayed numbers re-derived, Docker image built and run. Stack: smolagents 1.26, mcp 1.30, "
        "pandas, matplotlib, Streamlit, SQLite, Docker.", {})], space_after=0)
 d.save(OUT)
 print("saved", OUT)
