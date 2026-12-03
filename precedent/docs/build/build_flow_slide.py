@@ -13,13 +13,14 @@ for sh in list(s.shapes):
     if sh.has_text_frame and sh.text_frame.text.strip() == "1 / 9":
         sh._element.getparent().remove(sh._element)
 
-rag = [("Index (once)", "split_passages → 5 notes into passages\nollama_embed → nomic-embed-text vectors\nKnowledge.build → saved in SQLite"),
-       ("Retrieve (each question)", "recall(question) → embed the question,\ncosine similarity (numpy), top 3 passages\nfind_series → ranks glossary series"),
-       ("Generate", "Runner adds the 3 passages to Prism's task\nqwen2.5-coder answers using the notes' dates")]
-mcp = [("Connect", "Prism (host) → MCP client (smolagents MCPClient)\n→ ContextFabric server over stdio"),
-       ("Call tools", "search_series → series_info →\nget_observations / event_window / align_series"),
-       ("Inside the server", "FredClient: SQLite cache first, else FRED API\n(0.6 s spacing, retries) · pandas · HandleStore"),
-       ("Return and use", "Summary + handle back to Prism\nload(handle) → pandas + matplotlib in the sandbox")]
+rag = [("Embed", "Our 5 notes are split into passages; nomic-embed-text turns each\ninto a vector through Ollama /api/embed."),
+       ("Store", "The vectors are saved in SQLite."),
+       ("Retrieve", "The recall tool turns the question into a vector and uses numpy\nto find the 3 best-matching passages."),
+       ("Generate", "Those passages go to the AI with the question,\nso it uses real dates, not guesses.")]
+mcp = [("Connect", "The agent connects to our server with the MCP Python SDK:\nMCPClient on the agent, FastMCP on the server."),
+       ("Call tools", "It asks for data through the 5 MCP tools: search a series, check it,\nfetch it, align series, line up past episodes."),
+       ("Cache, then FRED", "The server checks SQLite first and calls the FRED API\nonly if the data is not already saved."),
+       ("Return", "pandas shapes the data; the agent gets a short summary\nand a name to open it with.")]
 
 
 def column(x, w, title, color, steps, tools, step_h):
@@ -40,7 +41,7 @@ def column(x, w, title, color, steps, tools, step_h):
 
 
 column(0.6, 5.9, "RAG · KNOWLEDGE-GROUNDED GENERATION", VIOLET, rag,  # noqa: F821
-       "nomic-embed-text · Ollama /api/embed · SQLite · numpy · recall tool", 1.2)
+       "nomic-embed-text · Ollama /api/embed · SQLite · numpy · recall tool", 0.87)
 column(6.85, 5.9, "MCP · CONTEXTFABRIC", CYAN, mcp,  # noqa: F821
        "MCP Python SDK (FastMCP + MCPClient) · FRED API · SQLite · pandas · 5 MCP tools", 0.87)
 notes(s, "Left: RAG finds which past episodes matter (indexing once, retrieval per question, then generation). "  # noqa: F821
