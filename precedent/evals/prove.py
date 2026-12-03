@@ -352,6 +352,8 @@ def main():
     ap.add_argument("--docker", action="store_true", help="also build the Docker image")
     ap.add_argument("--reuse", action="store_true", help="reuse the agent runs from an earlier proof (last 3 days)")
     ap.add_argument("--skip-agent", action="store_true", help="skip the two live agent runs (quick check)")
+    ap.add_argument("--rerun", choices=["main", "loop"], action="append", default=[],
+                    help="with --reuse: run this one again instead of reusing it (can be given twice)")
     a = ap.parse_args()
     model = a.model or config.OLLAMA_MODEL
     p = Proof()
@@ -374,8 +376,8 @@ def main():
     step("Environment…", lambda: prove_environment(p), "R5")
     step("Check rejects bad answers (real FRED data)…", lambda: prove_check_rejects(p), "R4")
     if not a.skip_agent:
-        step(f"Main question with {model} (10-20 minutes on CPU)…", lambda: prove_main(p, model, reuse=a.reuse), "main")
-        step(f"Retry loop question with {model} (10-20 minutes on CPU)…", lambda: prove_loop(p, model, reuse=a.reuse), "R3")
+        step(f"Main question with {model} (10-20 minutes on CPU)…", lambda: prove_main(p, model, reuse=a.reuse and "main" not in a.rerun), "main")
+        step(f"Retry loop question with {model} (10-20 minutes on CPU)…", lambda: prove_loop(p, model, reuse=a.reuse and "loop" not in a.rerun), "R3")
         step("Streamlit page…", lambda: prove_streamlit(p, main_out), "R7")
     step("Docker…", lambda: prove_docker(p, a.docker), "R7")
     print(f"\nReport: {path}")
