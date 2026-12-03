@@ -38,6 +38,35 @@ DATA_TOOLS = {"get_observations", "event_window", "align_series"}
 RETRY_WORDS = re.compile(r"starts \d{4}|longer history|does not cover|covers_requested\": false|Frequency mismatch|"
                          r"coverage_problem|search again|before requested", re.I)
 RESULTS = Path(__file__).resolve().parent / "results"
+RUNS_FILE = RESULTS / "proof_runs.json"
+
+
+def save_run(kind: str, out):
+    from dataclasses import asdict
+    RESULTS.mkdir(parents=True, exist_ok=True)
+    data = json.loads(RUNS_FILE.read_text()) if RUNS_FILE.exists() else {}
+    data[kind] = {"saved": time.time(), "run": asdict(out)}
+    RUNS_FILE.write_text(json.dumps(data, default=str))
+
+
+def previous_run(kind: str, question: str, model: str, max_age_s: float = 3 * 24 * 3600):
+    """A finished run to reuse: from proof_runs.json, else the newest answer of this question in the answer cache."""
+    import sqlite3
+
+    from agent.runner import RunOutput
+    if RUNS_FILE.exists():
+        rec = json.loads(RUNS_FILE.read_text()).get(kind)
+        if rec and time.time() - rec["saved"] < max_age_s and rec["run"].get("model") == model:
+            return RunOutput(**rec["run"]), rec["saved"]
+    try:
+        with sqlite3.connect(config.DB_PATH, timeout=10) as c:
+            row = c.execute("SELECT created, result FROM answers WHERE question=? AND model=? ORDER BY created DESC "
+                            "LIMIT 1", (question, model)).fetchone()
+    except sqlite3.Error:
+        row = None
+    if row and time.time() - row[0] < max_age_s:
+        return RunOutput(**json.loads(row[1])), row[0]
+    return None, None
 
 
 class Proof:
@@ -110,9 +139,22 @@ def prove_environment(p: Proof, mcp_env=None):
 
 
 # ---------------- R1, R2, R4 (main question) ----------------
-def prove_main(p: Proof, model, mcp_env=None, knowledge=None):
+def get_run(p: Proof, kind, question, model, reuse, mcp_env=None, knowledge=None):
     from agent.runner import run_question
-    out = run_question(MAIN_Q, model=model, use_cache=False, mcp_env=mcp_env, knowledge=knowledge)
+    if reuse:
+        out, when = previous_run(kind, question, model if isinstance(model, str) else getattr(model, "model_id", ""))
+        if out is not None:
+            p.section(f"Note on the {kind} run", f"Reused the run finished at {time.strftime('%Y-%m-%d %H:%M', time.localtime(when))}.")
+            print(f"  reusing the {kind} run from {time.strftime('%Y-%m-%d %H:%M', time.localtime(when))}", flush=True)
+            return out
+        print(f"  no earlier {kind} run found; running it now", flush=True)
+    out = run_question(question, model=model, use_cache=False, mcp_env=mcp_env, knowledge=knowledge)
+    save_run(kind, out)
+    return out
+
+
+def prove_main(p: Proof, model, mcp_env=None, knowledge=None, reuse=False):
+    out = get_run(p, "main", MAIN_Q, model, reuse, mcp_env, knowledge)
     if out.error:
         p.add("R1", False, "Main question answered", out.error)
         return out
@@ -173,9 +215,8 @@ def find_retry(out) -> tuple[bool, str]:
     return False, "no failed data call followed by a different series in this run"
 
 
-def prove_loop(p: Proof, model, mcp_env=None, knowledge=None):
-    from agent.runner import run_question
-    out = run_question(LOOP_Q, model=model, use_cache=False, mcp_env=mcp_env, knowledge=knowledge)
+def prove_loop(p: Proof, model, mcp_env=None, knowledge=None, reuse=False):
+    out = get_run(p, "loop", LOOP_Q, model, reuse, mcp_env, knowledge)
     ok, ev = find_retry(out)
     p.add("R3", ok, "Loop: wrong date range → searches again → another series", ev)
     p.section("R3: the retry loop, live", f"**Question:** {LOOP_Q} (FRED's U6RATE starts in 1994, so it cannot cover "
@@ -229,8 +270,17 @@ def prove_check_rejects(p: Proof, mcp_env=None):
 
 
 # ---------------- R7 (Streamlit, Docker) ----------------
-def prove_streamlit(p: Proof):
+def prove_streamlit(p: Proof, main_out=None):
     from streamlit.testing.v1 import AppTest
+
+    from agent.runner import cached_answer, store_answer
+    if main_out is None or main_out.error:
+        p.add("R7", False, "Streamlit page shows the answer", "no successful main run to display")
+        return
+    store_answer(main_out)  # the page must show this answer from the cache, not start a new model run
+    if cached_answer(main_out.task or main_out.question, main_out.model) is None:
+        p.add("R7", False, "Streamlit page shows the answer", "could not place the main run in the answer cache")
+        return
     root = Path(__file__).resolve().parent.parent
     at = AppTest.from_file(str(root / "ui" / "analyze.py"), default_timeout=120)
     at.run()
@@ -268,9 +318,9 @@ def prove_docker(p: Proof, build: bool):
           if (r.stdout + r.stderr).strip() else f"exit {r.returncode}")
 
 
-def write_report(p: Proof, model_name: str) -> Path:
+def write_report(p: Proof, model_name: str, path: Path | None = None) -> Path:
     RESULTS.mkdir(parents=True, exist_ok=True)
-    path = RESULTS / f"proof_{time.strftime('%Y%m%d-%H%M%S')}.md"
+    path = path or RESULTS / f"proof_{time.strftime('%Y%m%d-%H%M%S')}.md"
     proven = sum(r[1] == "PROVEN" for r in p.rows)
     failed = [r for r in p.rows if r[1] == "NOT PROVEN"]
     table = "\n".join(f"| {rid} | **{st}** | {claim} | {ev.replace('|', '/')} |" for rid, st, claim, ev in p.rows)
@@ -286,23 +336,34 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", default=None)
     ap.add_argument("--docker", action="store_true", help="also build the Docker image")
+    ap.add_argument("--reuse", action="store_true", help="reuse the agent runs from an earlier proof (last 3 days)")
     ap.add_argument("--skip-agent", action="store_true", help="skip the two live agent runs (quick check)")
     a = ap.parse_args()
     model = a.model or config.OLLAMA_MODEL
     p = Proof()
-    print("Environment…", flush=True)
-    prove_environment(p)
-    print("Check rejects bad answers (real FRED data)…", flush=True)
-    prove_check_rejects(p)
+    path = RESULTS / f"proof_{time.strftime('%Y%m%d-%H%M%S')}.md"
+    main_out = None
+
+    def step(label, fn, rid):
+        nonlocal main_out
+        print(label, flush=True)
+        try:
+            r = fn()
+            if rid == "main":
+                main_out = r
+        except BaseException as e:  # record and continue; FredKeyMissing is a SystemExit
+            if isinstance(e, KeyboardInterrupt):
+                raise
+            p.add(rid if rid != "main" else "R1", False, f"{label.rstrip('…')} could not finish", f"{type(e).__name__}: {e}"[:300])
+        write_report(p, model, path)
+
+    step("Environment…", lambda: prove_environment(p), "R5")
+    step("Check rejects bad answers (real FRED data)…", lambda: prove_check_rejects(p), "R4")
     if not a.skip_agent:
-        print(f"Main question with {model} (10-20 minutes on CPU)…", flush=True)
-        prove_main(p, model)
-        print(f"Retry loop question with {model} (10-20 minutes on CPU)…", flush=True)
-        prove_loop(p, model)
-        print("Streamlit page…", flush=True)
-        prove_streamlit(p)
-    prove_docker(p, a.docker)
-    path = write_report(p, model)
+        step(f"Main question with {model} (10-20 minutes on CPU)…", lambda: prove_main(p, model, reuse=a.reuse), "main")
+        step(f"Retry loop question with {model} (10-20 minutes on CPU)…", lambda: prove_loop(p, model, reuse=a.reuse), "R3")
+        step("Streamlit page…", lambda: prove_streamlit(p, main_out), "R7")
+    step("Docker…", lambda: prove_docker(p, a.docker), "R7")
     print(f"\nReport: {path}")
     print(f"{sum(r[1] == 'PROVEN' for r in p.rows)}/{len(p.rows)} proven")
 
