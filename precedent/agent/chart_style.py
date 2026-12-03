@@ -25,7 +25,7 @@ REFERENCE = "#64748b"  # t=0 / reference lines
 def _fonts() -> list[str]:
     from matplotlib import font_manager
     have = {f.name for f in font_manager.fontManager.ttflist}
-    return [f for f in ("Aptos", "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", "Inter", "Helvetica Neue",
+    return [f for f in ("Aptos", "Segoe UI", "Inter", "Helvetica Neue",
                         "Arial") if f in have] + ["DejaVu Sans"]
 
 
