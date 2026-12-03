@@ -148,8 +148,19 @@ def get_run(p: Proof, kind, question, model, reuse, mcp_env=None, knowledge=None
             print(f"  reusing the {kind} run from {time.strftime('%Y-%m-%d %H:%M', time.localtime(when))}", flush=True)
             return out
         print(f"  no earlier {kind} run found; running it now", flush=True)
-    out = run_question(question, model=model, use_cache=False, mcp_env=mcp_env, knowledge=knowledge)
-    save_run(kind, out)
+    t0 = time.time()
+
+    def progress(st):
+        if st.get("phase") == "check":
+            print(f"    check: {'passed' if st['report']['passed'] else 'failed'}", flush=True)
+            return
+        tools = ", ".join(t["tool"] for t in st.get("tool_calls", [])) or "code"
+        print(f"    step {st['step']} done after {(time.time() - t0) / 60:.1f} min: {tools}"
+              + (" (error, the agent will react)" if st.get("error") else ""), flush=True)
+    out = run_question(question, model=model, use_cache=False, mcp_env=mcp_env, knowledge=knowledge,
+                       on_step=progress)
+    if not out.error:
+        save_run(kind, out)
     return out
 
 
@@ -217,6 +228,9 @@ def find_retry(out) -> tuple[bool, str]:
 
 def prove_loop(p: Proof, model, mcp_env=None, knowledge=None, reuse=False):
     out = get_run(p, "loop", LOOP_Q, model, reuse, mcp_env, knowledge)
+    if out.error:
+        p.add("R3", False, "Loop question answered", out.error)
+        return out
     ok, ev = find_retry(out)
     p.add("R3", ok, "Loop: wrong date range → searches again → another series", ev)
     p.section("R3: the retry loop, live", f"**Question:** {LOOP_Q} (FRED's U6RATE starts in 1994, so it cannot cover "

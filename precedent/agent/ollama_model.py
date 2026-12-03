@@ -6,6 +6,7 @@ package is needed.
 from __future__ import annotations
 
 import json
+import os
 import urllib.error
 import urllib.request
 
@@ -15,7 +16,10 @@ import config
 
 NUM_CTX = 16384  # Ollama's default context is too small for the CodeAgent system prompt
 TEMPERATURE = 0.1
-TIMEOUT_S = 600
+# One model call on a laptop CPU can take many minutes (most of it reading the long agent prompt), so the
+# limit is generous; override with PRECEDENT_OLLAMA_TIMEOUT (seconds).
+TIMEOUT_S = int(os.getenv("PRECEDENT_OLLAMA_TIMEOUT", "2400"))
+KEEP_ALIVE = "30m"  # keep the model loaded between agent steps so it is not reloaded each time
 
 
 class OllamaUnreachable(RuntimeError):
@@ -36,6 +40,7 @@ class OllamaModel(Model):
             "model": self.model_id,
             "messages": kw["messages"],
             "stream": False,
+            "keep_alive": KEEP_ALIVE,
             "options": {"temperature": self.temperature, "num_ctx": self.num_ctx,
                         **({"stop": stop_sequences} if stop_sequences else {})},
         }
@@ -49,6 +54,10 @@ class OllamaModel(Model):
             raise OllamaUnreachable(f"Ollama returned HTTP {e.code}: {detail[:300]}. "
                                     f"Did you run: ollama pull {self.model_id}?") from e
         except Exception as e:
+            if "timed out" in str(e):
+                raise OllamaUnreachable(f"Ollama at {self.base_url} did not answer within {TIMEOUT_S // 60} minutes "
+                                        f"(one model step). The model is running too slowly on this machine: close other "
+                                        f"apps to free memory, or raise PRECEDENT_OLLAMA_TIMEOUT.") from e
             raise OllamaUnreachable(f"Could not reach Ollama at {self.base_url} ({e}). Is `ollama serve` running?") from e
         return ChatMessage(
             role=MessageRole.ASSISTANT,
