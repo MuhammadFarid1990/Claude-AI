@@ -82,7 +82,8 @@ class AgentLayerTest(unittest.TestCase):
 
     def test_full_loop(self):
         out = runner.run_question("How did unemployment respond to the last three rate-hike cycles?",
-                                  model=ScriptedModel(SCRIPT), use_cache=False, knowledge=self.kb, mcp_env=FAKE_ENV)
+                                  model=ScriptedModel(SCRIPT), use_cache=False, knowledge=self.kb, mcp_env=FAKE_ENV,
+                                  pre_recall=False)
         self.assertIsNone(out.error, out.error)
         errs = [s["error"] or "" for s in out.steps if s["phase"] == "agent"]
         self.assertIn("Call recall(question) first", errs[0])
@@ -103,6 +104,21 @@ class AgentLayerTest(unittest.TestCase):
         again = runner.run_question(out.question, model=m, knowledge=self.kb, mcp_env=FAKE_ENV)
         self.assertTrue(again.from_answer_cache)
         self.assertEqual(m.calls, 0)
+
+    def test_pre_recall_puts_notes_in_the_task(self):
+        seen = {}
+
+        class Spy(ScriptedModel):
+            def generate(self, messages, stop_sequences=None, **kw):
+                seen["text"] = " ".join(str(getattr(m, "content", m)) for m in messages)
+                return super().generate(messages, stop_sequences, **kw)
+        script = [block("go", 'r = search_series("unemployment rate")\nprint(r["count"])')]
+        out = runner.run_question("How did unemployment respond to the last three rate-hike cycles?",
+                                  model=Spy(script), use_cache=False, knowledge=self.kb, mcp_env=FAKE_ENV)
+        self.assertIn("Notes retrieved for this question", seen["text"])
+        self.assertIn("fed_hiking_cycles.md", out.recall_sources)
+        first = [s for s in out.steps if s["phase"] == "agent"][0]
+        self.assertIsNone(first["error"])  # no "call recall first" refusal: the notes were already retrieved
 
     def test_step_cap(self):
         self.assertEqual(runner.MAX_STEPS, 12)

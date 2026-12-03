@@ -4,7 +4,7 @@ from __future__ import annotations
 import streamlit as st
 
 from agent.runner import run_question
-from ui import common, theme
+from ui import common, theme, theme_v3 as v3
 
 PRESETS = [
     ("📉", "How did unemployment respond to the last three rate-hike cycles?"),
@@ -42,7 +42,26 @@ with st.container(key="ask"):
     run = st.button("✦  Run analysis", type="primary", disabled=not question.strip())
 
 if run:
-    with st.status("Prism is working. On a laptop CPU this can take 10-20 minutes.",
+    from agent.runner import cached_answer
+    if not (use_cache and cached_answer(question.strip(), model)):
+        # Instant view (seconds): retrieval picks series and dates, ContextFabric pulls the data, no model involved.
+        with st.container(border=True, key="instant"):
+            v3.panel_title("Instant view", "Ready in seconds while Prism writes the verified answer below",
+                           ["rag", "mcp"])
+            try:
+                from agent.prism_quick import ask
+                quick = ask(question.strip())
+                if quick.error:
+                    st.caption(quick.error)
+                else:
+                    v3.kpi_strip(quick.kpis)
+                    for pth in quick.charts:
+                        st.image(pth, width="stretch")
+                    st.caption(f"{quick.window} · {quick.timings.get('total_s', 0):.1f}s · series: "
+                               + ", ".join(s_["id"] for s_ in quick.series))
+            except Exception as e:  # the instant view is a bonus; never block the agent on it
+                st.caption(f"Instant view unavailable: {e}")
+    with st.status("Prism is writing the verified answer: each step takes a few minutes on a laptop CPU.",
                    expanded=True) as status:
         def on_step(s):
             status.write(common.step_label(s))

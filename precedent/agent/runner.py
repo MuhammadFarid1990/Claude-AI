@@ -182,7 +182,7 @@ def build_agent(model, tools, ctx: RunContext, on_step=None) -> CodeAgent:
 
 def run_question(question: str, model=None, use_cache: bool = True, knowledge=None,
                  mcp_env: dict | None = None, history: list[dict] | None = None, on_step=None,
-                 require_chart: bool = True) -> RunOutput:
+                 require_chart: bool = True, pre_recall: bool = True) -> RunOutput:
     """model: a smolagents Model, or an Ollama model name, or None for OLLAMA_MODEL.
     history: earlier chat turns, each {"question", "answer", "handles": [describe_handle(...)]}.
     on_step: called with each step dict as it finishes (for live progress in the UI).
@@ -209,6 +209,20 @@ def run_question(question: str, model=None, use_cache: bool = True, knowledge=No
     store = HandleStore()
     knowledge = knowledge or Knowledge()
     fred_conn = connect()
+    agent_task = task
+    if pre_recall and ctx.requires_recall:
+        # Retrieve before generating (RAG): the top notes go into the task, which saves the agent a whole step.
+        try:
+            hits = knowledge.recall(question)
+            ctx.recall_called = True
+            ctx.recall_sources += [h["source"] for h in hits]
+            ctx.log("recall", {"question": question, "when": "before the agent started"}, True,
+                    ", ".join(f"{h['source']}::{h['heading']}" for h in hits))
+            notes = "\n\n".join(f"[{h['source']}]\n{h['text'][:900]}" for h in hits)
+            agent_task = (f"{task}\n\nNotes retrieved for this question (from recall(); use their dates, do not guess):"
+                          f"\n\n{notes}")
+        except Exception:
+            pass  # embeddings offline: the agent calls recall() itself, as before
 
     with MCPClient(mcp_server_params(mcp_env), structured_output=False) as mcp_tools:
         mcp = {t.name: t for t in mcp_tools}
@@ -231,7 +245,7 @@ def run_question(question: str, model=None, use_cache: bool = True, knowledge=No
 
         result, error = None, None
         try:
-            result = agent.run(task)
+            result = agent.run(agent_task)
         except Exception as e:
             error = f"{type(e).__name__}: {e}"
             for marker in ("Could not reach Ollama", "Ollama returned HTTP", "Ollama at "):

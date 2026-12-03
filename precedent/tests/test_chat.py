@@ -18,7 +18,7 @@ class ChatTest(unittest.TestCase):
         kb = Knowledge(embed=fake_embed)
         first = runner.run_question("How did unemployment respond to the last three rate-hike cycles?",
                                     model=ScriptedModel(SCRIPT), use_cache=False, knowledge=kb,
-                                    mcp_env=FAKE_ENV, require_chart=False)
+                                    mcp_env=FAKE_ENV, require_chart=False, pre_recall=False)
         self.assertTrue(first.verification["passed"])
         self.assertEqual(len(first.handles), 1)
         h = first.handles[0]["handle"]
