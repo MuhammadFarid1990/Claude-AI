@@ -1,6 +1,9 @@
 """Analyze page: one question in, chart and cited explanation out."""
 from __future__ import annotations
 
+import html
+import re
+
 import streamlit as st
 
 from agent.runner import run_question
@@ -41,42 +44,73 @@ with st.container(key="ask"):
                             placeholder="Ask about the US economy…")
     run = st.button("✦  Run analysis", type="primary", disabled=not question.strip())
 
+CITE = re.compile(r"\[([A-Z0-9_]+), ([^\]]+)\]")
+
+
+def cited(lines: list[str]) -> tuple[str, list[str]]:
+    """Sentences with FRED citations turned into small numbered footnotes, plus the numbered source list."""
+    refs: list[str] = []
+
+    def sub(m):
+        key = f"{m.group(1)} · {m.group(2)}"
+        if key not in refs:
+            refs.append(key)
+        return f'<sup class="ex-ref" title="{html.escape(key)}">{refs.index(key) + 1}</sup>'
+    body = "".join(f'<p class="ex-line">{CITE.sub(sub, html.escape(line))}</p>' for line in lines)
+    return body, refs
+
+
 if run:
     from agent.runner import cached_answer
-    if not (use_cache and cached_answer(question.strip(), model)):
-        # Instant view (seconds): retrieval picks series and dates, ContextFabric pulls the data, no model involved.
-        with st.container(border=True, key="instant"):
-            v3.panel_title("Instant view", "Ready in seconds while Prism writes the verified answer below",
-                           ["rag", "mcp"])
-            try:
-                from agent.prism_quick import ask
-                quick = ask(question.strip())
-                if quick.error:
-                    st.caption(quick.error)
-                else:
-                    v3.kpi_strip(quick.kpis)
-                    for pth in quick.charts:
-                        st.image(pth, width="stretch")
-                    st.caption(f"{quick.window} · {quick.timings.get('total_s', 0):.1f}s · series: "
-                               + ", ".join(s_["id"] for s_ in quick.series))
-            except Exception as e:  # the instant view is a bonus; never block the agent on it
-                st.caption(f"Instant view unavailable: {e}")
-    with st.status("Prism is writing the verified answer: each step takes a few minutes on a laptop CPU.",
-                   expanded=True) as status:
-        def on_step(s):
-            status.write(common.step_label(s))
+    q_text = question.strip()
+    hit = cached_answer(q_text, model) if use_cache else None
+    st.session_state.result = hit
+    with st.spinner("Finding the series and pulling FRED data…"):
         try:
-            st.session_state.result = run_question(question.strip(), model=model, use_cache=use_cache,
-                                                   on_step=on_step)
-            status.update(label="Done", state="complete", expanded=False)
-        except Exception as e:  # Ollama down, MCP server crash
-            st.session_state.result = None
-            status.update(label="Failed", state="error")
-            st.error(f"{type(e).__name__}: {e}")
+            from agent.prism_quick import ask
+            st.session_state.quick = ask(q_text)
+        except Exception as e:  # never block the page on the quick path
+            st.session_state.quick = None
+            st.error(f"Could not build the instant answer: {e}")
+
+quick = st.session_state.get("quick")
+if quick is not None and quick.question == question.strip():
+    if quick.error:
+        st.warning(quick.error)
+    else:
+        with st.container(border=True, key="instant"):
+            v3.panel_title("Answer", f"{quick.window} · series: " + ", ".join(s_["id"] for s_ in quick.series),
+                           ["rag", "mcp"])
+            v3.kpi_strip(quick.kpis)
+            left, right = st.columns([1.45, 1], gap="medium")
+            with left:
+                for pth in quick.charts:
+                    st.image(pth, width="stretch")
+            with right:
+                ok, detail = quick.explanation_check
+                theme.badge(bool(ok), "✓ Every number checked against FRED" if ok else "⚠ Check did not pass")
+                body, refs = cited(quick.explanation)
+                theme.html(body)
+                theme.html('<div class="ex-src"><b>Sources (FRED)</b>' + "".join(
+                    f"<div><sup>{i}</sup> {html.escape(r)}</div>" for i, r in enumerate(refs, 1)) + "</div>")
+                st.caption(detail)
+        if st.session_state.get("result") is None:
+            if st.button("✦ Get Prism's full written analysis (AI agent, several minutes)", key="run_agent"):
+                with st.status("Prism is writing the analysis…", expanded=False) as status:
+                    def on_step(s):
+                        status.write(common.step_label(s))
+                    try:
+                        st.session_state.result = run_question(question.strip(), model=model, use_cache=use_cache,
+                                                               on_step=on_step)
+                        status.update(label="Prism's analysis is ready", state="complete", expanded=False)
+                    except Exception as e:  # Ollama down, MCP server crash
+                        st.session_state.result = None
+                        status.update(label="Prism could not finish", state="error")
+                        st.error(f"{type(e).__name__}: {e}")
 
 out = st.session_state.get("result")
 if out is not None:
-    theme.section('The <span class="pc-grad">answer</span>', out.question)
+    theme.section('Prism\'s <span class="pc-grad">written analysis</span>', out.question)
     if out.error:
         st.error(out.error)
     else:

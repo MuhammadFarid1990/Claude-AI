@@ -170,6 +170,12 @@ button[data-testid="stBaseButton-primaryFormSubmit"]:hover { transform: translat
 [data-testid="stSidebarNav"] a[href*="recession-signals"] span, [data-testid="stSidebarNav"] a[href*="lead-lag-lab"] span {
   color: #fb923c !important; }
 [data-testid="stSidebarNav"] a[aria-current="page"] span { color: #fff !important; }
+.ex-line { font-size: .95rem; line-height: 1.6; color: var(--text); margin: .55rem 0; }
+.ex-ref { color: #fb923c; font-weight: 700; font-size: .62rem; margin-left: 1px; cursor: help; }
+.ex-src { font-size: .72rem; color: #64748b; margin-top: .6rem; line-height: 1.5; max-height: 9rem; overflow-y: auto; }
+.ex-src b { color: #94a3b8; display: block; margin-bottom: .15rem; }
+.ex-cite { display: inline-block; font-size: .68rem; color: #94a3b8; background: #1e293b; border: 1px solid #334155;
+  border-radius: 6px; padding: 0 .35rem; margin: 0 .1rem; white-space: nowrap; vertical-align: 1px; }
 </style>
 """
 

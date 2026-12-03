@@ -78,6 +78,8 @@ class PrismQuick:
     timings: dict = field(default_factory=dict)
     rag_online: bool = True
     error: str | None = None
+    explanation: list = field(default_factory=list)   # sentences built from the data, each figure cited
+    explanation_check: tuple = (None, "")             # (passed, detail) from the deterministic verifier
 
 
 def _n_events(q: str, default: int = 3) -> int:
@@ -252,6 +254,7 @@ def ask(question: str, default_range: str = "5Y", knowledge=None, mcp_env: dict 
                     cite=f"[{info['series_id']}, {units}, as of {t0m.date()}]", icon="🧭", key=col))
             out.window = f"{ev_label}s {', '.join(c[:4] for c in df.columns)} · 12 months before to 36 after"
             out.charts.append(_event_chart(df, info, units, ev_label))
+            out.explanation = explain_events(df, meta, info, units, ev_label)
         else:
             end = max(f[1].index[-1] for f in frames)
             start, out.window = _window_start(q, default_range, end)
@@ -281,12 +284,116 @@ def ask(question: str, default_range: str = "5Y", knowledge=None, mcp_env: dict 
                     cite=f"derived: FEDFUNDS as of {ff.index[-1].date()} minus PCEPILFE 12-month change to "
                          f"{pce.index[-1].date()}", icon="⚖️", key="real"))
             out.charts.append(_series_chart(frames, start, history))
+            out.explanation = explain_series(frames, start, out.kpis)
         out.timings["render_s"] = round(time.time() - t0, 2)
+        out.explanation_check = verify_text(" ".join(out.explanation), mcp_env)
     except Exception as e:
         msg = str(e)
         out.error = config.FRED_KEY_HELP if "FRED_KEY_MISSING" in msg else f"{type(e).__name__}: {msg[:300]}"
     out.timings["total_s"] = round(time.time() - t_all, 2)
     return out
+
+
+def _cite(sid: str, units: str, date) -> str:
+    return f"[{sid}, {units}, as of {pd.Timestamp(date).date()}]"
+
+
+WORDS = {0: "none", 1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven", 8: "eight"}
+
+
+def _phrase(name: str) -> str:
+    return name if name.split()[0] in ("Fed", "U-6") else name[0].lower() + name[1:]
+
+
+def _subject(name: str) -> tuple[str, str, str]:
+    """(subject, 'is'/'are', 'was'/'were') with an article only where English wants one."""
+    plural = name.endswith(("payrolls", "openings", "claims"))
+    article = "the " if name.endswith(("rate", "spread", "yield", "GDP")) else ""
+    return article + name, ("are" if plural else "is"), ("were" if plural else "was")
+
+
+def explain_events(df, meta, info, units, ev_label) -> list[str]:
+    """Plain-language reading of an event-window chart. Every figure comes from the frame and is cited."""
+    from agent.tools import fmt_value as _fv
+
+    def fmt_value(v):  # one decimal for rates (7.0, not 7); thousands as before
+        return f"{v:.1f}" if abs(v) < 1000 and info.get("units") == "Percent" else _fv(v)
+    sid, name = info["series_id"], _phrase(SHORT_NAMES.get(info["series_id"], info["title"]))
+    indexed = units.startswith("Index")
+    change_units = "percent change" if indexed else ("percentage points" if info["units"] == "Percent"
+                                                     else f"change in {info['units']}")
+    out, changes = [], []
+    for col in df.columns:
+        p = df[col].dropna()
+        t0 = pd.Timestamp(meta["t0_months"][col])
+        when = lambda t: t0 + pd.DateOffset(months=int(t))  # noqa: E731
+        after = p[p.index >= 0]
+        last_t = int(after.index[-1])
+        v0, v1 = float(p.loc[0]), float(after.iloc[-1])
+        lo_t, hi_t = int(after.idxmin()), int(after.idxmax())
+        changes.append(v1 - v0)
+        u = f"Index (t0 {t0.date()} = 100)" if indexed else info["units"]
+        moved = "rose" if v1 > v0 else "fell" if v1 < v0 else "was unchanged"
+        subj, _, was = _subject(name)
+        line = (f"In the {col[:4]} episode, {subj} {was} {fmt_value(v0)} {_cite(sid, u, t0)} at the {ev_label} and "
+                f"{moved} to {fmt_value(v1)} {_cite(sid, u, when(last_t))} {last_t} months later, a change of "
+                f"{'+' if v1 - v0 > 0 else ''}{fmt_value(v1 - v0)} "
+                f"[{sid}, {change_units}, {t0.date()} to {when(last_t).date()}].")
+        if lo_t not in (0, last_t) and float(after.min()) < min(v0, v1):
+            line += (f" It bottomed at {fmt_value(float(after.min()))} {_cite(sid, u, when(lo_t))}, "
+                     f"{lo_t} months in, before turning up.")
+        elif hi_t not in (0, last_t) and float(after.max()) > max(v0, v1):
+            line += (f" It peaked at {fmt_value(float(after.max()))} {_cite(sid, u, when(hi_t))}, "
+                     f"{hi_t} months in.")
+        out.append(line)
+    ups, downs, n = sum(c > 0 for c in changes), sum(c < 0 for c in changes), len(changes)
+    out.append(f"Overall, {_subject(name)[0]} ended higher in {WORDS.get(ups, ups)} and lower in {WORDS.get(downs, downs)} of the "
+               f"{WORDS.get(n, n)} episodes. A few past episodes are precedents, not a forecast, and an episode still "
+               "in progress has a shorter window.")
+    return out
+
+
+def explain_series(frames, start, kpis) -> list[str]:
+    """Plain-language reading of a time-series chart: latest value, change over the window, high and low."""
+    from agent.tools import fmt_value
+    out = []
+    for info, s, _, _ in frames:
+        w = s[s.index >= start]
+        if len(w) < 2:
+            w = s.iloc[-6:]
+        sid = info["series_id"]
+        name = _phrase(SHORT_NAMES.get(sid, info["title"]))
+        yoy_ = info["units"] == YOY_UNITS
+        cite = (lambda d: f"[{sid}, percent change, {(pd.Timestamp(d) - pd.DateOffset(years=1)).date()} to "  # noqa: E731
+                          f"{pd.Timestamp(d).date()}]") if yoy_ else (lambda d: _cite(sid, info["units"], d))
+        pct = "%" if info["units"] in ("Percent", YOY_UNITS) else ""
+        v0, v1 = float(w.iloc[0]), float(w.iloc[-1])
+        hi_d, lo_d = w.idxmax(), w.idxmin()
+        moved = "up" if v1 > v0 else "down" if v1 < v0 else "flat"
+        subj, is_, _ = _subject(name)
+        out.append(f"{subj[0].upper() + subj[1:]} {is_} {fmt_value(v1)}{pct} {cite(w.index[-1])}, {moved} from {fmt_value(v0)}{pct} "
+                   f"{cite(w.index[0])} at the start of the window. Over the window it ranged from "
+                   f"{fmt_value(float(w.min()))}{pct} {cite(lo_d)} to {fmt_value(float(w.max()))}{pct} {cite(hi_d)}.")
+    real = next((k for k in kpis if k.key == "real"), None)
+    if real is not None:
+        out.append("Subtracting core PCE inflation from the fed funds rate gives the real policy rate shown in the card "
+                   "above. Whether that is restrictive depends on the neutral rate, which is uncertain.")
+    return out
+
+
+def verify_text(text: str, mcp_env=None) -> tuple:
+    """Run the agent's deterministic number check on text: every figure cited and recomputed from FRED."""
+    from agent import mcp_conn
+    from agent.verify import Verifier
+    from mcp_server.store import HandleStore
+    try:
+        v = Verifier(lambda sid: mcp_conn.call("series_info", mcp_env, series_id=sid),
+                     lambda sid, a, b: mcp_conn.call("get_observations", mcp_env, series_id=sid, start=a, end=b),
+                     HandleStore())
+        c = v.check_numbers(text)
+        return c.ok, c.detail
+    except Exception as e:
+        return False, f"check could not run: {e}"
 
 
 def _save(fig, name: str) -> str:
