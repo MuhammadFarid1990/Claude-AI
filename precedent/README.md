@@ -346,6 +346,22 @@ verification passed, whether it needed the revision, steps taken, FRED calls
 served from cache versus the network, and time. The answer cache is bypassed so
 the model really runs; the FRED cache is kept.
 
+## Proving the brief
+
+One command checks every point of the project brief live (real FRED, local Ollama) and writes a report with the
+evidence to `evals/results/proof_<time>.md`, including the chart and the agent's step-by-step trace:
+
+```bash
+python -m evals.prove            # about 30-40 minutes on a laptop CPU (two full agent runs)
+python -m evals.prove --docker   # also builds the Docker image
+```
+
+It proves: the main question is answered with the right series, data, code, chart and a short explanation; the
+search, fetch and Python tools are used; the retry loop (a U-6 question for 1990, a series that starts in 1994);
+the units and dates check, including that a wrong label, a wrong date and an invented number are rejected on real
+data; FRED with a free key; Ollama on localhost with no hosted API keys; the stack; the Streamlit page showing the
+question box, chart and FRED series; and the Docker build. Anything not observed is reported as NOT PROVEN.
+
 ## Fact-checking the knowledge notes
 
 The notes in `knowledge/corpus/` were written from established public facts,
